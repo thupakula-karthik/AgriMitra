@@ -85,7 +85,7 @@ export default function DashboardPage() {
           const { data: notificationData, error } = await supabase
             .from("community_notifications")
             .select("*")
-            .eq("recipient_id", user.id)
+            .eq("recipient_id", user!.id)
             .order("created_at", { ascending: false })
             .limit(5);
 
@@ -114,7 +114,7 @@ export default function DashboardPage() {
               event: "*",
               schema: "public",
               table: "community_notifications",
-              filter: `recipient_id=eq.${user.id}`,
+              filter: `recipient_id=eq.${user!.id}`,
             },
             () => {
               loadNotifications();
