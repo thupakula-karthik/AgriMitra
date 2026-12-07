@@ -117,8 +117,8 @@ export default function CropDoctorPage() {
 
       setUploadedPath(data.path);
 
-      // STEP 3: Send image to Gemini for automatic identification
-      // and disease analysis.
+      // STEP 3: Send image to Gemini for crop identification
+      // and possible disease analysis.
 
       const formData = new FormData();
 
@@ -130,7 +130,13 @@ export default function CropDoctorPage() {
         body: formData,
       });
 
-      const responseData = await response.json();
+      let responseData;
+
+      try {
+        responseData = await response.json();
+      } catch {
+        throw new Error("Invalid response from AI server.");
+      }
 
       if (!response.ok) {
         throw new Error(
@@ -148,7 +154,7 @@ export default function CropDoctorPage() {
 
       setDiagnosis(analysis);
 
-      // STEP 5: Save diagnosis history using the identified crop name.
+      // STEP 5: Save diagnosis history.
 
       const identifiedCrop =
         analysis.crop_name || crop || "Unknown";
@@ -169,21 +175,27 @@ export default function CropDoctorPage() {
           result: analysis,
         });
 
-      if (historyError) {
-        console.error(
-          "Diagnosis history save error:",
-          historyError
-        );
+     if (historyError) {
+  const errorDetails = [
+    historyError.message,
+    historyError.details,
+    historyError.hint,
+    historyError.code,
+  ]
+    .filter(Boolean)
+    .join(" | ");
 
-        setMessage(
-          "AI analysis completed, but saving diagnosis history failed: " +
-            historyError.message
-        );
-      } else {
-        setMessage(
-          "AI analysis completed successfully! Diagnosis saved in your history."
-        );
-      }
+  console.log("SUPABASE HISTORY ERROR:", errorDetails);
+
+  setMessage(
+    "AI diagnosis completed, but history saving failed: " +
+      (errorDetails || "Unknown database error")
+  );
+} else {
+  setMessage(
+    "AI analysis completed successfully! Diagnosis saved in your history."
+  );
+}
     } catch (error) {
       console.error("CropDoctor error:", error);
 

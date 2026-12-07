@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -49,6 +50,7 @@ interface CommunityExpert {
 interface CommunityNotification {
   id: string;
   actor_id: string | null;
+  recipient_id: string;
   post_id: string | null;
   comment_id: string | null;
   notification_type: string;
@@ -208,6 +210,9 @@ export default function CommunityPage() {
   const [expertAnswers, setExpertAnswers] = useState<ExpertAnswer[]>([]);
 
   const [showNotifications, setShowNotifications] = useState(false);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
+
   const [content, setContent] = useState("");
   const [category, setCategory] = useState("Questions");
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
@@ -258,14 +263,43 @@ export default function CommunityPage() {
       answersResult,
       allProfilesResult,
     ] = await Promise.all([
-      supabase.from("community_posts").select("*").order("created_at", { ascending: false }),
+      supabase
+        .from("community_posts")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
       supabase.from("community_likes").select("*"),
-      supabase.from("community_comments").select("*").order("created_at", { ascending: true }),
-      supabase.from("community_profiles").select("*").eq("user_id", user.id).maybeSingle(),
-      supabase.from("community_experts").select("*").eq("active", true),
-      supabase.from("community_notifications").select("*").order("created_at", { ascending: false }).limit(30),
+
+      supabase
+        .from("community_comments")
+        .select("*")
+        .order("created_at", { ascending: true }),
+
+      supabase
+        .from("community_profiles")
+        .select("*")
+        .eq("user_id", user.id)
+        .maybeSingle(),
+
+      supabase
+        .from("community_experts")
+        .select("*")
+        .eq("active", true),
+
+      supabase
+        .from("community_notifications")
+        .select("*")
+        .eq("recipient_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(30),
+
       supabase.from("community_follows").select("*"),
-      supabase.from("community_expert_answers").select("*").order("created_at", { ascending: true }),
+
+      supabase
+        .from("community_expert_answers")
+        .select("*")
+        .order("created_at", { ascending: true }),
+
       supabase.from("community_profiles").select("*"),
     ]);
 
@@ -289,7 +323,9 @@ export default function CommunityPage() {
     setLikes((likesResult.data || []) as CommunityLike[]);
     setComments((commentsResult.data || []) as CommunityComment[]);
     setExperts((expertsResult.data || []) as CommunityExpert[]);
-    setNotifications((notificationsResult.data || []) as CommunityNotification[]);
+    setNotifications(
+      (notificationsResult.data || []) as CommunityNotification[]
+    );
     setFollows((followsResult.data || []) as CommunityFollow[]);
     setExpertAnswers((answersResult.data || []) as ExpertAnswer[]);
     setAllProfiles((allProfilesResult.data || []) as FarmerProfile[]);
@@ -332,7 +368,11 @@ export default function CommunityPage() {
         await loadCommunity();
       } catch (err) {
         if (active) {
-          setError(err instanceof Error ? err.message : "Unable to load community.");
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load community."
+          );
         }
       } finally {
         if (active) setLoading(false);
@@ -345,6 +385,20 @@ export default function CommunityPage() {
       active = false;
     };
   }, [loadCommunity]);
+
+  // Scroll to the post opened from a notification.
+  useEffect(() => {
+    if (!selectedPostId || loading) return;
+
+    const element = document.getElementById(`post-${selectedPostId}`);
+
+    if (element) {
+      element.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [selectedPostId, loading, posts]);
 
   // Supabase Realtime
   useEffect(() => {
@@ -413,7 +467,8 @@ export default function CommunityPage() {
       let avatarPath = profile?.avatar_url || null;
 
       if (avatarFile) {
-        const extension = avatarFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const extension =
+          avatarFile.name.split(".").pop()?.toLowerCase() || "jpg";
         const path = `${userId}/${Date.now()}.${extension}`;
 
         const { data, error: uploadError } = await supabase.storage
@@ -455,7 +510,9 @@ export default function CommunityPage() {
       setMessage("Your farmer profile has been saved.");
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to save profile.");
+      setError(
+        err instanceof Error ? err.message : "Unable to save profile."
+      );
     } finally {
       setSavingProfile(false);
     }
@@ -496,7 +553,8 @@ export default function CommunityPage() {
 
     try {
       if (selectedImage) {
-        const extension = selectedImage.name.split(".").pop()?.toLowerCase() || "jpg";
+        const extension =
+          selectedImage.name.split(".").pop()?.toLowerCase() || "jpg";
         const path = `${userId}/${Date.now()}.${extension}`;
 
         const { data, error: uploadError } = await supabase.storage
@@ -530,9 +588,14 @@ export default function CommunityPage() {
       setMessage("Your post has been published!");
     } catch (err) {
       if (uploadedPath) {
-        await supabase.storage.from("community-images").remove([uploadedPath]);
+        await supabase.storage
+          .from("community-images")
+          .remove([uploadedPath]);
       }
-      setError(err instanceof Error ? err.message : "Unable to publish post.");
+
+      setError(
+        err instanceof Error ? err.message : "Unable to publish post."
+      );
     } finally {
       setPosting(false);
     }
@@ -567,13 +630,18 @@ export default function CommunityPage() {
 
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update like.");
+      setError(
+        err instanceof Error ? err.message : "Unable to update like."
+      );
     } finally {
       setBusyId("");
     }
   }
 
-  async function addComment(postId: string, parentId: string | null = null) {
+  async function addComment(
+    postId: string,
+    parentId: string | null = null
+  ) {
     const text = parentId
       ? replyInputs[parentId]?.trim()
       : commentInputs[postId]?.trim();
@@ -597,15 +665,23 @@ export default function CommunityPage() {
       if (insertError) throw new Error(insertError.message);
 
       if (parentId) {
-        setReplyInputs((previous) => ({ ...previous, [parentId]: "" }));
+        setReplyInputs((previous) => ({
+          ...previous,
+          [parentId]: "",
+        }));
         setReplyingTo(null);
       } else {
-        setCommentInputs((previous) => ({ ...previous, [postId]: "" }));
+        setCommentInputs((previous) => ({
+          ...previous,
+          [postId]: "",
+        }));
       }
 
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to add comment.");
+      setError(
+        err instanceof Error ? err.message : "Unable to add comment."
+      );
     } finally {
       setBusyId("");
     }
@@ -628,13 +704,17 @@ export default function CommunityPage() {
       if (deleteError) throw new Error(deleteError.message);
 
       if (post.image_path) {
-        await supabase.storage.from("community-images").remove([post.image_path]);
+        await supabase.storage
+          .from("community-images")
+          .remove([post.image_path]);
       }
 
       await loadCommunity();
       setMessage("Your post has been deleted.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to delete post.");
+      setError(
+        err instanceof Error ? err.message : "Unable to delete post."
+      );
     } finally {
       setBusyId("");
     }
@@ -671,7 +751,9 @@ export default function CommunityPage() {
       await loadCommunity();
       setMessage("Your post has been updated.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to edit post.");
+      setError(
+        err instanceof Error ? err.message : "Unable to edit post."
+      );
     } finally {
       setBusyId("");
     }
@@ -694,7 +776,9 @@ export default function CommunityPage() {
       if (deleteError) throw new Error(deleteError.message);
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to delete comment.");
+      setError(
+        err instanceof Error ? err.message : "Unable to delete comment."
+      );
     } finally {
       setBusyId("");
     }
@@ -734,7 +818,9 @@ export default function CommunityPage() {
 
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update follow.");
+      setError(
+        err instanceof Error ? err.message : "Unable to update follow."
+      );
     } finally {
       setBusyId("");
     }
@@ -767,11 +853,19 @@ export default function CommunityPage() {
 
       if (insertError) throw new Error(insertError.message);
 
-      setAnswerInputs((previous) => ({ ...previous, [postId]: "" }));
+      setAnswerInputs((previous) => ({
+        ...previous,
+        [postId]: "",
+      }));
+
       await loadCommunity();
       setMessage("Your expert answer has been published.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to publish expert answer.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to publish expert answer."
+      );
     } finally {
       setBusyId("");
     }
@@ -793,7 +887,9 @@ export default function CommunityPage() {
       if (deleteError) throw new Error(deleteError.message);
       await loadCommunity();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to delete answer.");
+      setError(
+        err instanceof Error ? err.message : "Unable to delete answer."
+      );
     } finally {
       setBusyId("");
     }
@@ -823,45 +919,106 @@ export default function CommunityPage() {
         if (reportError.code === "23505") {
           throw new Error("You have already reported this post.");
         }
+
         throw new Error(reportError.message);
       }
 
       setMessage("Thank you. Your report has been submitted.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to report post.");
+      setError(
+        err instanceof Error ? err.message : "Unable to report post."
+      );
     } finally {
       setBusyId("");
     }
   }
 
-  async function markNotificationRead(notification: CommunityNotification) {
-    if (notification.is_read) return;
+  // Mark one notification as read and open its related post.
+  async function markNotificationRead(
+    notification: CommunityNotification
+  ) {
+    setError("");
+    setShowNotifications(false);
 
-    const { error: updateError } = await supabase
-      .from("community_notifications")
-      .update({ is_read: true })
-      .eq("id", notification.id)
-      .eq("recipient_id", userId);
+    if (!notification.is_read) {
+      const { error: updateError } = await supabase
+        .from("community_notifications")
+        .update({ is_read: true })
+        .eq("id", notification.id)
+        .eq("recipient_id", userId);
 
-    if (updateError) {
-      setError(updateError.message);
-      return;
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+
+      setNotifications((previous) =>
+        previous.map((item) =>
+          item.id === notification.id
+            ? { ...item, is_read: true }
+            : item
+        )
+      );
     }
 
-    setNotifications((previous) =>
-      previous.map((item) =>
-        item.id === notification.id ? { ...item, is_read: true } : item
-      )
-    );
+    if (notification.post_id) {
+      const postExists = posts.some(
+        (post) => post.id === notification.post_id
+      );
+
+      if (postExists) {
+        setSelectedPostId(notification.post_id);
+      } else {
+        setError("The related post may have been deleted.");
+      }
+    }
   }
 
-  const unreadCount = notifications.filter((item) => !item.is_read).length;
+  // Mark all notifications belonging to this farmer as read.
+  async function markAllNotificationsRead() {
+    if (!userId || unreadCount === 0 || markingAllRead) return;
+
+    setMarkingAllRead(true);
+    setError("");
+
+    try {
+      const { error: updateError } = await supabase
+        .from("community_notifications")
+        .update({ is_read: true })
+        .eq("recipient_id", userId)
+        .eq("is_read", false);
+
+      if (updateError) throw new Error(updateError.message);
+
+      setNotifications((previous) =>
+        previous.map((item) => ({
+          ...item,
+          is_read: true,
+        }))
+      );
+
+      setMessage("All notifications have been marked as read.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to mark notifications as read."
+      );
+    } finally {
+      setMarkingAllRead(false);
+    }
+  }
+
+  const unreadCount = notifications.filter(
+    (item) => !item.is_read
+  ).length;
 
   const filteredPosts = posts.filter((post) => {
     const term = search.trim().toLowerCase();
 
     const matchesCategory =
-      categoryFilter === "All Categories" || post.category === categoryFilter;
+      categoryFilter === "All Categories" ||
+      post.category === categoryFilter;
 
     const matchesSearch =
       !term ||
@@ -873,7 +1030,9 @@ export default function CommunityPage() {
   });
 
   function getAvatarUrl(targetUserId: string) {
-    const farmer = allProfiles.find((item) => item.user_id === targetUserId);
+    const farmer = allProfiles.find(
+      (item) => item.user_id === targetUserId
+    );
 
     if (!farmer?.avatar_url) return "";
 
@@ -884,16 +1043,22 @@ export default function CommunityPage() {
 
   function getFarmerName(targetUserId: string) {
     return (
-      allProfiles.find((item) => item.user_id === targetUserId)?.full_name ||
-      experts.find((item) => item.user_id === targetUserId)?.display_title ||
+      allProfiles.find((item) => item.user_id === targetUserId)
+        ?.full_name ||
+      experts.find((item) => item.user_id === targetUserId)
+        ?.display_title ||
       "Farmer"
     );
   }
 
   function getFollowCounts(targetUserId: string) {
     return {
-      followers: follows.filter((item) => item.following_id === targetUserId).length,
-      following: follows.filter((item) => item.follower_id === targetUserId).length,
+      followers: follows.filter(
+        (item) => item.following_id === targetUserId
+      ).length,
+      following: follows.filter(
+        (item) => item.follower_id === targetUserId
+      ).length,
     };
   }
 
@@ -919,27 +1084,37 @@ export default function CommunityPage() {
         * {
           box-sizing: border-box;
         }
+
         button,
         input,
         textarea,
         select {
           max-width: 100%;
         }
+
+        html {
+          scroll-behavior: smooth;
+        }
+
         @media (max-width: 600px) {
           .agri-action-row {
             display: flex !important;
             flex-direction: column !important;
             align-items: stretch !important;
           }
+
           .agri-action-row button {
             width: 100%;
           }
+
           .agri-comment-row {
             flex-direction: column !important;
           }
+
           .agri-comment-row button {
             width: 100%;
           }
+
           .agri-card {
             padding: 14px !important;
           }
@@ -950,33 +1125,63 @@ export default function CommunityPage() {
         <header style={styles.header}>
           <div>
             <h1 style={styles.logo}>🌱 AgriConnect</h1>
-            <p style={styles.muted}>Farmers helping farmers grow together</p>
+            <p style={styles.muted}>
+              Farmers helping farmers grow together
+            </p>
           </div>
 
-          <div className="agri-action-row" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button style={styles.secondary} onClick={() => setShowProfile(!showProfile)}>
+          <div
+            className="agri-action-row"
+            style={{
+              display: "flex",
+              gap: "8px",
+              flexWrap: "wrap",
+            }}
+          >
+            <button
+              style={styles.secondary}
+              onClick={() => setShowProfile(!showProfile)}
+            >
               👨‍🌾 My Farmer Profile
             </button>
+
             <button
               style={styles.secondary}
               onClick={() => setShowNotifications(!showNotifications)}
             >
-              🔔 Notifications {unreadCount > 0 ? `(${unreadCount})` : ""}
+              🔔 Notifications{" "}
+              {unreadCount > 0 ? `(${unreadCount})` : ""}
             </button>
-            <button style={styles.secondary} onClick={() => router.push("/dashboard")}>
+
+            <button
+              style={styles.secondary}
+              onClick={() => router.push("/dashboard")}
+            >
               ← Dashboard
             </button>
           </div>
         </header>
 
         {error && (
-          <div style={{ ...styles.card, color: "#a32121", background: "#fff1f0" }}>
+          <div
+            style={{
+              ...styles.card,
+              color: "#a32121",
+              background: "#fff1f0",
+            }}
+          >
             {error}
           </div>
         )}
 
         {message && (
-          <div style={{ ...styles.card, color: "#176b36", background: "#edf8ed" }}>
+          <div
+            style={{
+              ...styles.card,
+              color: "#176b36",
+              background: "#edf8ed",
+            }}
+          >
             {message}
           </div>
         )}
@@ -984,7 +1189,9 @@ export default function CommunityPage() {
         {showProfile && (
           <section className="agri-card" style={styles.card}>
             <h2 style={{ marginTop: 0 }}>👨‍🌾 Farmer Profile</h2>
-            <p style={styles.muted}>Tell the community a little about your farm.</p>
+            <p style={styles.muted}>
+              Tell the community a little about your farm.
+            </p>
 
             <div style={{ ...styles.row, marginBottom: "16px" }}>
               <img
@@ -996,17 +1203,30 @@ export default function CommunityPage() {
                 alt="Farmer profile"
                 style={styles.avatarLarge}
               />
+
               <div>
-                <label style={{ ...styles.secondary, display: "inline-block" }}>
+                <label
+                  style={{
+                    ...styles.secondary,
+                    display: "inline-block",
+                  }}
+                >
                   📷 Choose profile photo
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     hidden
-                    onChange={(event) => handleAvatarChange(event.target.files?.[0] || null)}
+                    onChange={(event) =>
+                      handleAvatarChange(
+                        event.target.files?.[0] || null
+                      )
+                    }
                   />
                 </label>
-                <p style={styles.muted}>JPG, PNG or WEBP · Maximum 5 MB</p>
+
+                <p style={styles.muted}>
+                  JPG, PNG or WEBP · Maximum 5 MB
+                </p>
               </div>
             </div>
 
@@ -1014,11 +1234,15 @@ export default function CommunityPage() {
             <input
               style={styles.input}
               value={profileName}
-              onChange={(event) => setProfileName(event.target.value)}
+              onChange={(event) =>
+                setProfileName(event.target.value)
+              }
               placeholder="Your name"
             />
 
-            <label style={{ display: "block", marginTop: "12px" }}>Village</label>
+            <label style={{ display: "block", marginTop: "12px" }}>
+              Village
+            </label>
             <input
               style={styles.input}
               value={village}
@@ -1026,7 +1250,9 @@ export default function CommunityPage() {
               placeholder="Your village"
             />
 
-            <label style={{ display: "block", marginTop: "12px" }}>District</label>
+            <label style={{ display: "block", marginTop: "12px" }}>
+              District
+            </label>
             <input
               style={styles.input}
               value={district}
@@ -1041,7 +1267,7 @@ export default function CommunityPage() {
               style={styles.input}
               value={cropsText}
               onChange={(event) => setCropsText(event.target.value)}
-              placeholder="Rice, Cotton, Chilli"
+              placeholder="Rice, Cotton, Chilli, Maize, Groundnut"
             />
 
             <button
@@ -1056,9 +1282,34 @@ export default function CommunityPage() {
 
         {showNotifications && (
           <section className="agri-card" style={styles.card}>
-            <h2 style={{ marginTop: 0 }}>🔔 Notifications</h2>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "10px",
+                flexWrap: "wrap",
+              }}
+            >
+              <h2 style={{ marginTop: 0 }}>🔔 Notifications</h2>
+
+              {unreadCount > 0 && (
+                <button
+                  style={styles.secondary}
+                  disabled={markingAllRead}
+                  onClick={markAllNotificationsRead}
+                >
+                  {markingAllRead
+                    ? "Updating..."
+                    : "✓ Mark All as Read"}
+                </button>
+              )}
+            </div>
+
             {notifications.length === 0 ? (
-              <p style={styles.muted}>You have no notifications yet.</p>
+              <p style={styles.muted}>
+                You have no notifications yet.
+              </p>
             ) : (
               notifications.map((notification) => (
                 <button
@@ -1072,7 +1323,9 @@ export default function CommunityPage() {
                     marginBottom: "8px",
                     border: "1px solid #e4ece2",
                     borderRadius: "9px",
-                    background: notification.is_read ? "white" : "#edf8ed",
+                    background: notification.is_read
+                      ? "white"
+                      : "#edf8ed",
                     color: "#243326",
                     cursor: "pointer",
                   }}
@@ -1085,9 +1338,15 @@ export default function CommunityPage() {
                         : "💬 "}
                     {notification.message}
                   </strong>
+
                   <div style={styles.muted}>
-                    {new Date(notification.created_at).toLocaleString()}
-                    {notification.is_read ? " · Read" : " · New — click to mark read"}
+                    {new Date(
+                      notification.created_at
+                    ).toLocaleString()}
+
+                    {notification.is_read
+                      ? " · Read"
+                      : " · New — click to open post"}
                   </div>
                 </button>
               ))
@@ -1105,29 +1364,46 @@ export default function CommunityPage() {
               alt="Your profile"
               style={styles.avatar}
             />
+
             <div>
-              <h2 style={{ margin: 0 }}>Welcome, {profile?.full_name || "Farmer"}! 🌾</h2>
+              <h2 style={{ margin: 0 }}>
+                Welcome, {profile?.full_name || "Farmer"}! 🌾
+              </h2>
+
               {isExpert && (
-                <p style={{ color: "#176b36", fontWeight: 700, fontSize: "13px", margin: "5px 0" }}>
+                <p
+                  style={{
+                    color: "#176b36",
+                    fontWeight: 700,
+                    fontSize: "13px",
+                    margin: "5px 0",
+                  }}
+                >
                   ✓ Verified Agriculture Expert
                 </p>
               )}
+
               <p style={styles.muted}>
                 {profile?.village || profile?.district
-                  ? `${profile.village}${profile.village && profile.district ? ", " : ""}${profile.district}`
+                  ? `${profile.village}${
+                      profile.village && profile.district ? ", " : ""
+                    }${profile.district}`
                   : "Add your village and district in your farmer profile."}
               </p>
             </div>
           </div>
 
           {profile?.crops_grown?.length ? (
-            <p style={styles.muted}>🌿 Crops: {profile.crops_grown.join(", ")}</p>
+            <p style={styles.muted}>
+              🌿 Crops: {profile.crops_grown.join(", ")}
+            </p>
           ) : null}
 
           <div style={{ ...styles.row, marginTop: "10px" }}>
             <span style={styles.muted}>
               Followers: {getFollowCounts(userId).followers}
             </span>
+
             <span style={styles.muted}>
               Following: {getFollowCounts(userId).following}
             </span>
@@ -1135,20 +1411,31 @@ export default function CommunityPage() {
         </section>
 
         <section className="agri-card" style={styles.card}>
-          <h2 style={{ marginTop: 0 }}>Share with the farming community</h2>
+          <h2 style={{ marginTop: 0 }}>
+            Share with the farming community
+          </h2>
 
           <select
             style={styles.input}
             value={category}
             onChange={(event) => setCategory(event.target.value)}
           >
-            {categories.filter((item) => item !== "All Categories").map((item) => (
-              <option key={item} value={item}>{item}</option>
-            ))}
+            {categories
+              .filter((item) => item !== "All Categories")
+              .map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
           </select>
 
           <textarea
-            style={{ ...styles.input, minHeight: "110px", resize: "vertical", marginTop: "12px" }}
+            style={{
+              ...styles.input,
+              minHeight: "110px",
+              resize: "vertical",
+              marginTop: "12px",
+            }}
             placeholder="Ask a question, share farming knowledge, or tell us about your crop..."
             value={content}
             onChange={(event) => setContent(event.target.value)}
@@ -1156,9 +1443,17 @@ export default function CommunityPage() {
 
           {imagePreview && (
             <div>
-              <img src={imagePreview} alt="Selected crop preview" style={styles.image} />
+              <img
+                src={imagePreview}
+                alt="Selected crop preview"
+                style={styles.image}
+              />
+
               <button
-                style={{ ...styles.secondary, marginTop: "8px" }}
+                style={{
+                  ...styles.secondary,
+                  marginTop: "8px",
+                }}
                 onClick={() => {
                   setSelectedImage(null);
                   setImagePreview("");
@@ -1169,26 +1464,53 @@ export default function CommunityPage() {
             </div>
           )}
 
-          <div className="agri-action-row" style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap", marginTop: "14px" }}>
-            <label style={{ ...styles.secondary, display: "inline-block" }}>
+          <div
+            className="agri-action-row"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "12px",
+              flexWrap: "wrap",
+              marginTop: "14px",
+            }}
+          >
+            <label
+              style={{
+                ...styles.secondary,
+                display: "inline-block",
+              }}
+            >
               📷 Add crop image
+
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 hidden
-                onChange={(event) => handleImageChange(event.target.files?.[0] || null)}
+                onChange={(event) =>
+                  handleImageChange(event.target.files?.[0] || null)
+                }
               />
             </label>
 
-            <button style={styles.button} disabled={posting} onClick={createPost}>
+            <button
+              style={styles.button}
+              disabled={posting}
+              onClick={createPost}
+            >
               {posting ? "Publishing..." : "Publish Post"}
             </button>
           </div>
-          <p style={styles.muted}>JPG, PNG or WEBP · Maximum 5 MB</p>
+
+          <p style={styles.muted}>
+            JPG, PNG or WEBP · Maximum 5 MB
+          </p>
         </section>
 
         <section className="agri-card" style={styles.card}>
-          <h2 style={{ marginTop: 0 }}>🌾 Farmer Community Feed</h2>
+          <h2 style={{ marginTop: 0 }}>
+            🌾 Farmer Community Feed
+          </h2>
+
           <input
             style={styles.input}
             placeholder="Search posts, categories or farmers..."
@@ -1199,10 +1521,14 @@ export default function CommunityPage() {
           <select
             style={{ ...styles.input, marginTop: "10px" }}
             value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
+            onChange={(event) =>
+              setCategoryFilter(event.target.value)
+            }
           >
             {categories.map((item) => (
-              <option key={item} value={item}>{item}</option>
+              <option key={item} value={item}>
+                {item}
+              </option>
             ))}
           </select>
         </section>
@@ -1218,37 +1544,102 @@ export default function CommunityPage() {
         )}
 
         {filteredPosts.map((post) => {
-          const postLikes = likes.filter((like) => like.post_id === post.id);
-          const likedByMe = postLikes.some((like) => like.user_id === userId);
-          const postComments = comments.filter((comment) => comment.post_id === post.id);
-          const rootComments = postComments.filter((comment) => !comment.parent_comment_id);
-          const expert = experts.find((item) => item.user_id === post.user_id);
-          const answers = expertAnswers.filter((answer) => answer.post_id === post.id);
+          const postLikes = likes.filter(
+            (like) => like.post_id === post.id
+          );
+
+          const likedByMe = postLikes.some(
+            (like) => like.user_id === userId
+          );
+
+          const postComments = comments.filter(
+            (comment) => comment.post_id === post.id
+          );
+
+          const rootComments = postComments.filter(
+            (comment) => !comment.parent_comment_id
+          );
+
+          const expert = experts.find(
+            (item) => item.user_id === post.user_id
+          );
+
+          const answers = expertAnswers.filter(
+            (answer) => answer.post_id === post.id
+          );
+
           const authorAvatar = getAvatarUrl(post.user_id);
           const authorCounts = getFollowCounts(post.user_id);
+
           const imageUrl = post.image_path
-            ? supabase.storage.from("community-images").getPublicUrl(post.image_path).data.publicUrl
+            ? supabase.storage
+                .from("community-images")
+                .getPublicUrl(post.image_path).data.publicUrl
             : null;
 
+          const isHighlighted = selectedPostId === post.id;
+
           return (
-            <article key={post.id} className="agri-card" style={styles.card}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
-                <div style={{ ...styles.row, alignItems: "flex-start" }}>
+            <article
+              key={post.id}
+              id={`post-${post.id}`}
+              className="agri-card"
+              style={{
+                ...styles.card,
+                border: isHighlighted
+                  ? "2px solid #176b36"
+                  : "1px solid #e4ece2",
+                boxShadow: isHighlighted
+                  ? "0 0 0 3px rgba(23,107,54,0.12)"
+                  : styles.card.boxShadow,
+              }}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div
+                  style={{
+                    ...styles.row,
+                    alignItems: "flex-start",
+                  }}
+                >
                   <img
-                    src={authorAvatar || "https://placehold.co/100x100/e5efe2/176b36?text=Farmer"}
+                    src={
+                      authorAvatar ||
+                      "https://placehold.co/100x100/e5efe2/176b36?text=Farmer"
+                    }
                     alt="Author profile"
                     style={styles.avatar}
                   />
+
                   <div>
                     <strong>👨‍🌾 {post.author_name}</strong>
+
                     {expert && (
-                      <div style={{ color: "#176b36", fontSize: "12px", fontWeight: 700, marginTop: "4px" }}>
+                      <div
+                        style={{
+                          color: "#176b36",
+                          fontSize: "12px",
+                          fontWeight: 700,
+                          marginTop: "4px",
+                        }}
+                      >
                         ✓ Verified {expert.display_title}
                       </div>
                     )}
-                    <p style={styles.muted}>{new Date(post.created_at).toLocaleString()}</p>
+
                     <p style={styles.muted}>
-                      {authorCounts.followers} followers · {authorCounts.following} following
+                      {new Date(post.created_at).toLocaleString()}
+                    </p>
+
+                    <p style={styles.muted}>
+                      {authorCounts.followers} followers ·{" "}
+                      {authorCounts.following} following
                     </p>
                   </div>
                 </div>
@@ -1259,20 +1650,32 @@ export default function CommunityPage() {
                     disabled={busyId === post.user_id}
                     onClick={() => toggleFollow(post.user_id)}
                   >
-                    {isFollowing(post.user_id) ? "✓ Following" : "+ Follow"}
+                    {isFollowing(post.user_id)
+                      ? "✓ Following"
+                      : "+ Follow"}
                   </button>
                 )}
 
                 {post.user_id === userId && (
-                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "6px",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <button
                       style={styles.secondary}
                       onClick={() => startEditing(post)}
                     >
                       ✏️ Edit
                     </button>
+
                     <button
-                      style={{ ...styles.secondary, color: "#a32121" }}
+                      style={{
+                        ...styles.secondary,
+                        color: "#a32121",
+                      }}
                       disabled={busyId === post.id}
                       onClick={() => deletePost(post)}
                     >
@@ -1282,16 +1685,18 @@ export default function CommunityPage() {
                 )}
               </div>
 
-              <span style={{
-                display: "inline-block",
-                background: "#edf5eb",
-                color: "#176b36",
-                padding: "5px 10px",
-                borderRadius: "20px",
-                fontSize: "12px",
-                fontWeight: 700,
-                marginTop: "10px",
-              }}>
+              <span
+                style={{
+                  display: "inline-block",
+                  background: "#edf5eb",
+                  color: "#176b36",
+                  padding: "5px 10px",
+                  borderRadius: "20px",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  marginTop: "10px",
+                }}
+              >
                 {post.category}
               </span>
 
@@ -1300,18 +1705,41 @@ export default function CommunityPage() {
                   <select
                     style={styles.input}
                     value={editCategory}
-                    onChange={(event) => setEditCategory(event.target.value)}
+                    onChange={(event) =>
+                      setEditCategory(event.target.value)
+                    }
                   >
-                    {categories.filter((item) => item !== "All Categories").map((item) => (
-                      <option key={item} value={item}>{item}</option>
-                    ))}
+                    {categories
+                      .filter(
+                        (item) => item !== "All Categories"
+                      )
+                      .map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
                   </select>
+
                   <textarea
-                    style={{ ...styles.input, minHeight: "100px", marginTop: "8px" }}
+                    style={{
+                      ...styles.input,
+                      minHeight: "100px",
+                      marginTop: "8px",
+                    }}
                     value={editContent}
-                    onChange={(event) => setEditContent(event.target.value)}
+                    onChange={(event) =>
+                      setEditContent(event.target.value)
+                    }
                   />
-                  <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      marginTop: "8px",
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <button
                       style={styles.button}
                       disabled={busyId === post.id}
@@ -1319,6 +1747,7 @@ export default function CommunityPage() {
                     >
                       Save Changes
                     </button>
+
                     <button
                       style={styles.secondary}
                       onClick={() => setEditingPost(null)}
@@ -1330,26 +1759,57 @@ export default function CommunityPage() {
               ) : (
                 <>
                   {post.content && (
-                    <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{post.content}</p>
+                    <p
+                      style={{
+                        whiteSpace: "pre-wrap",
+                        lineHeight: 1.6,
+                      }}
+                    >
+                      {post.content}
+                    </p>
                   )}
+
                   {imageUrl && (
-                    <img src={imageUrl} alt="Farmer shared crop" style={styles.image} />
+                    <img
+                      src={imageUrl}
+                      alt="Farmer shared crop"
+                      style={styles.image}
+                    />
                   )}
                 </>
               )}
 
-              <div style={{ display: "flex", alignItems: "center", gap: "12px", borderTop: "1px solid #edf0eb", borderBottom: "1px solid #edf0eb", padding: "12px 0", marginTop: "14px", flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  borderTop: "1px solid #edf0eb",
+                  borderBottom: "1px solid #edf0eb",
+                  padding: "12px 0",
+                  marginTop: "14px",
+                  flexWrap: "wrap",
+                }}
+              >
                 <button
                   style={styles.secondary}
                   disabled={busyId === post.id}
                   onClick={() => toggleLike(post.id)}
                 >
-                  {likedByMe ? "❤️ Liked" : "🤍 Like"} ({postLikes.length})
+                  {likedByMe ? "❤️ Liked" : "🤍 Like"} (
+                  {postLikes.length})
                 </button>
-                <span style={styles.muted}>💬 {postComments.length} comments</span>
+
+                <span style={styles.muted}>
+                  💬 {postComments.length} comments
+                </span>
+
                 {post.user_id !== userId && (
                   <button
-                    style={{ ...styles.secondary, color: "#a32121" }}
+                    style={{
+                      ...styles.secondary,
+                      color: "#a32121",
+                    }}
                     disabled={busyId === post.id}
                     onClick={() => reportPost(post.id)}
                   >
@@ -1359,28 +1819,75 @@ export default function CommunityPage() {
               </div>
 
               {post.category === "Questions" && (
-                <section style={{ marginTop: "16px", padding: "14px", borderRadius: "10px", background: "#f0f7ed", border: "1px solid #dcebd7" }}>
-                  <h3 style={{ margin: "0 0 10px", color: "#176b36" }}>
+                <section
+                  style={{
+                    marginTop: "16px",
+                    padding: "14px",
+                    borderRadius: "10px",
+                    background: "#f0f7ed",
+                    border: "1px solid #dcebd7",
+                  }}
+                >
+                  <h3
+                    style={{
+                      margin: "0 0 10px",
+                      color: "#176b36",
+                    }}
+                  >
                     🎓 Verified Expert Answers
                   </h3>
 
                   {answers.length === 0 ? (
-                    <p style={styles.muted}>No expert answers yet.</p>
+                    <p style={styles.muted}>
+                      No expert answers yet.
+                    </p>
                   ) : (
                     answers.map((answer) => {
-                      const answerExpert = experts.find((item) => item.user_id === answer.user_id);
+                      const answerExpert = experts.find(
+                        (item) => item.user_id === answer.user_id
+                      );
+
                       return (
-                        <div key={answer.id} style={{ background: "white", padding: "12px", borderRadius: "8px", marginBottom: "9px" }}>
+                        <div
+                          key={answer.id}
+                          style={{
+                            background: "white",
+                            padding: "12px",
+                            borderRadius: "8px",
+                            marginBottom: "9px",
+                          }}
+                        >
                           <strong>
                             ✓ {getFarmerName(answer.user_id)}
-                            {answerExpert ? ` · ${answerExpert.display_title}` : " · Verified Expert"}
+                            {answerExpert
+                              ? ` · ${answerExpert.display_title}`
+                              : " · Verified Expert"}
                           </strong>
-                          <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{answer.answer}</p>
-                          <p style={styles.muted}>{new Date(answer.created_at).toLocaleString()}</p>
+
+                          <p
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {answer.answer}
+                          </p>
+
+                          <p style={styles.muted}>
+                            {new Date(
+                              answer.created_at
+                            ).toLocaleString()}
+                          </p>
+
                           {answer.user_id === userId && (
                             <button
-                              style={{ ...styles.secondary, color: "#a32121" }}
-                              onClick={() => deleteExpertAnswer(answer)}
+                              style={{
+                                ...styles.secondary,
+                                color: "#a32121",
+                              }}
+                              onClick={() =>
+                                deleteExpertAnswer(answer)
+                              }
                             >
                               Delete answer
                             </button>
@@ -1393,7 +1900,10 @@ export default function CommunityPage() {
                   {isExpert ? (
                     <div style={{ marginTop: "10px" }}>
                       <textarea
-                        style={{ ...styles.input, minHeight: "85px" }}
+                        style={{
+                          ...styles.input,
+                          minHeight: "85px",
+                        }}
                         placeholder="Write your verified expert answer..."
                         value={answerInputs[post.id] || ""}
                         onChange={(event) =>
@@ -1403,23 +1913,37 @@ export default function CommunityPage() {
                           }))
                         }
                       />
+
                       <button
-                        style={{ ...styles.button, marginTop: "8px" }}
+                        style={{
+                          ...styles.button,
+                          marginTop: "8px",
+                        }}
                         disabled={busyId === post.id}
-                        onClick={() => submitExpertAnswer(post.id)}
+                        onClick={() =>
+                          submitExpertAnswer(post.id)
+                        }
                       >
                         Publish Expert Answer
                       </button>
                     </div>
                   ) : (
                     <p style={styles.muted}>
-                      Only verified agriculture experts can publish answers here.
+                      Only verified agriculture experts can
+                      publish answers here.
                     </p>
                   )}
                 </section>
               )}
 
-              <div className="agri-comment-row" style={{ display: "flex", gap: "8px", marginTop: "14px" }}>
+              <div
+                className="agri-comment-row"
+                style={{
+                  display: "flex",
+                  gap: "8px",
+                  marginTop: "14px",
+                }}
+              >
                 <input
                   style={styles.input}
                   placeholder="Write a comment..."
@@ -1431,9 +1955,12 @@ export default function CommunityPage() {
                     }))
                   }
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") void addComment(post.id);
+                    if (event.key === "Enter") {
+                      void addComment(post.id);
+                    }
                   }}
                 />
+
                 <button
                   style={styles.button}
                   onClick={() => addComment(post.id)}
@@ -1445,34 +1972,84 @@ export default function CommunityPage() {
 
               {rootComments.map((comment) => {
                 const replies = postComments.filter(
-                  (reply) => reply.parent_comment_id === comment.id
+                  (reply) =>
+                    reply.parent_comment_id === comment.id
                 );
 
                 return (
-                  <div key={comment.id} style={{ background: "#f7faf5", borderRadius: "9px", padding: "12px", marginTop: "12px" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+                  <div
+                    key={comment.id}
+                    style={{
+                      background: "#f7faf5",
+                      borderRadius: "9px",
+                      padding: "12px",
+                      marginTop: "12px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        gap: "8px",
+                      }}
+                    >
                       <strong>{comment.author_name}</strong>
+
                       {comment.user_id === userId && (
                         <button
-                          style={{ border: "none", background: "transparent", color: "#a32121", cursor: "pointer" }}
-                          onClick={() => deleteComment(comment)}
+                          style={{
+                            border: "none",
+                            background: "transparent",
+                            color: "#a32121",
+                            cursor: "pointer",
+                          }}
+                          onClick={() =>
+                            deleteComment(comment)
+                          }
                         >
                           Delete
                         </button>
                       )}
                     </div>
 
-                    <p style={{ margin: "7px 0", whiteSpace: "pre-wrap" }}>{comment.content}</p>
+                    <p
+                      style={{
+                        margin: "7px 0",
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {comment.content}
+                    </p>
 
                     <button
-                      style={{ border: "none", background: "transparent", color: "#176b36", cursor: "pointer", padding: 0, fontWeight: 700 }}
-                      onClick={() => setReplyingTo(replyingTo === comment.id ? null : comment.id)}
+                      style={{
+                        border: "none",
+                        background: "transparent",
+                        color: "#176b36",
+                        cursor: "pointer",
+                        padding: 0,
+                        fontWeight: 700,
+                      }}
+                      onClick={() =>
+                        setReplyingTo(
+                          replyingTo === comment.id
+                            ? null
+                            : comment.id
+                        )
+                      }
                     >
                       Reply
                     </button>
 
                     {replyingTo === comment.id && (
-                      <div className="agri-comment-row" style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+                      <div
+                        className="agri-comment-row"
+                        style={{
+                          display: "flex",
+                          gap: "8px",
+                          marginTop: "10px",
+                        }}
+                      >
                         <input
                           style={styles.input}
                           placeholder="Write a reply..."
@@ -1484,9 +2061,12 @@ export default function CommunityPage() {
                             }))
                           }
                         />
+
                         <button
                           style={styles.button}
-                          onClick={() => addComment(post.id, comment.id)}
+                          onClick={() =>
+                            addComment(post.id, comment.id)
+                          }
                           disabled={busyId === comment.id}
                         >
                           Send
@@ -1495,19 +2075,44 @@ export default function CommunityPage() {
                     )}
 
                     {replies.map((reply) => (
-                      <div key={reply.id} style={{ marginTop: "12px", marginLeft: "14px", paddingLeft: "12px", borderLeft: "3px solid #c9dfc5" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", gap: "8px" }}>
+                      <div
+                        key={reply.id}
+                        style={{
+                          marginTop: "12px",
+                          marginLeft: "14px",
+                          paddingLeft: "12px",
+                          borderLeft: "3px solid #c9dfc5",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            gap: "8px",
+                          }}
+                        >
                           <strong>{reply.author_name}</strong>
+
                           {reply.user_id === userId && (
                             <button
-                              style={{ border: "none", background: "transparent", color: "#a32121", cursor: "pointer" }}
-                              onClick={() => deleteComment(reply)}
+                              style={{
+                                border: "none",
+                                background: "transparent",
+                                color: "#a32121",
+                                cursor: "pointer",
+                              }}
+                              onClick={() =>
+                                deleteComment(reply)
+                              }
                             >
                               Delete
                             </button>
                           )}
                         </div>
-                        <p style={{ margin: "6px 0" }}>{reply.content}</p>
+
+                        <p style={{ margin: "6px 0" }}>
+                          {reply.content}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -1517,7 +2122,13 @@ export default function CommunityPage() {
           );
         })}
 
-        <p style={{ ...styles.muted, textAlign: "center", marginTop: "25px" }}>
+        <p
+          style={{
+            ...styles.muted,
+            textAlign: "center",
+            marginTop: "25px",
+          }}
+        >
           AgriConnect • Identify. Learn. Connect. Grow. 🌱
         </p>
       </div>
