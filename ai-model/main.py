@@ -14,8 +14,8 @@ load_dotenv()
 
 app = FastAPI(
     title="AgriMitra CropDoctor AI",
-    description="AI backend for Rice, Chilli, Tomato and Cotton",
-    version="2.0.0"
+    description="AI-powered crop identification and disease analysis for multiple crops",
+    version="3.0.0"
 )
 
 app.add_middleware(
@@ -28,7 +28,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-SUPPORTED_CROPS = ["Rice", "Chilli", "Tomato", "Cotton"]
+
 ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"]
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -39,14 +39,23 @@ GEMINI_MODEL = "gemini-3.6-flash"
 def home():
     return {
         "message": "AgriMitra AI backend is running!",
-        "supported_crops": SUPPORTED_CROPS,
-        "ai_status": "Gemini API connected"
+        "supported_crops": "Multiple crop types - automatic identification",
+        "features": [
+            "Crop identification",
+            "Possible disease identification",
+            "Visual symptom analysis",
+            "Farming recommendations"
+        ],
+        "ai_status": "Gemini API configured"
     }
 
 
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+        "version": "3.0.0"
+    }
 
 
 def validate_image(file_type, image_bytes):
@@ -54,6 +63,12 @@ def validate_image(file_type, image_bytes):
         raise HTTPException(
             status_code=400,
             detail="Upload a JPG, PNG or WEBP image."
+        )
+
+    if not image_bytes:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded image is empty."
         )
 
     if len(image_bytes) > MAX_IMAGE_SIZE:
@@ -74,16 +89,11 @@ def validate_image(file_type, image_bytes):
 
 @app.post("/check-image")
 async def check_image(
-    crop_name: str,
+    crop_name: str = "Auto Detect",
     file: UploadFile = File(...)
 ):
-    if crop_name not in SUPPORTED_CROPS:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported crop. Select Rice, Chilli, Tomato or Cotton."
-        )
-
     image_bytes = await file.read()
+
     validate_image(file.content_type, image_bytes)
 
     return {
@@ -91,22 +101,17 @@ async def check_image(
         "image_received": True,
         "image_size_bytes": len(image_bytes),
         "status": "pending",
-        "message": "Image received successfully. Use /diagnose for Gemini AI analysis."
+        "message": "Image received successfully. Use /diagnose for AI analysis."
     }
 
 
 @app.post("/diagnose")
 async def diagnose_crop(
-    crop_name: str = Form(...),
+    crop_name: str = Form("Auto Detect"),
     file: UploadFile = File(...)
 ):
-    if crop_name not in SUPPORTED_CROPS:
-        raise HTTPException(
-            status_code=400,
-            detail="Unsupported crop. Select Rice, Chilli, Tomato or Cotton."
-        )
-
     image_bytes = await file.read()
+
     validate_image(file.content_type, image_bytes)
 
     api_key = os.getenv("GEMINI_API_KEY")
@@ -117,40 +122,105 @@ async def diagnose_crop(
             detail="Gemini API key is not configured on the server."
         )
 
+    selected_crop = (crop_name or "Auto Detect").strip()
+
+    if not selected_crop:
+        selected_crop = "Auto Detect"
+
+    if selected_crop.lower() in ["auto detect", "other", "unknown"]:
+        crop_instruction = """
+The farmer has not specified the crop.
+
+Identify the crop from the uploaded image if possible.
+Do not assume the crop is Rice, Chilli, Tomato or Cotton.
+Consider different crops, including fruits, vegetables,
+cereals, pulses, oilseeds, flowers and other agricultural plants.
+"""
+    else:
+        crop_instruction = f"""
+The farmer selected: {selected_crop}.
+
+Check whether the image actually shows this crop.
+If it does not match, identify the crop visible in the image
+if possible and explain the mismatch in expert_advice.
+Never force the selected crop name if the image shows something else.
+"""
+
     prompt = f"""
-You are an agricultural image-assistance system for Indian farmers.
+You are AgriMitra CropDoctor, an agricultural image-assistance
+system designed to help farmers in India.
 
-The farmer selected this crop: {crop_name}.
+YOUR MAIN TASKS:
 
-Examine the attached image carefully.
+1. Identify the crop visible in the image.
+2. Examine visible leaves, stems, fruits, flowers and other plant parts.
+3. Look for visible disease symptoms, pest damage or nutrient-related
+   symptoms where there is reasonable visual evidence.
+4. Provide practical, general farming recommendations.
 
-IMPORTANT RULES:
-1. First check whether the image shows the selected crop.
-2. Look for visible disease symptoms, pests or other damage.
+CROP IDENTIFICATION:
+
+{crop_instruction}
+
+Support different crop categories, including:
+
+- Cereals: Rice, Wheat, Maize, Millet and others.
+- Vegetables: Tomato, Chilli, Brinjal, Onion, Potato and others.
+- Fruits: Mango, Banana, Citrus, Grapes, Papaya and others.
+- Pulses: Chickpea, Pigeon Pea, Green Gram and others.
+- Oilseeds: Groundnut, Sunflower, Soybean and others.
+- Cash crops: Cotton, Sugarcane and others.
+- Flowers and other cultivated plants.
+
+This is an illustrative list, not a restriction.
+Do not limit identification to these examples.
+
+IMPORTANT SAFETY AND ACCURACY RULES:
+
+1. Identify the crop only when the image provides sufficient evidence.
+2. If the image does not show a recognizable plant, use "Unknown".
 3. Never invent a disease or claim certainty without evidence.
-4. If the image is unclear, the crop does not match, or evidence
-   is insufficient, use status "uncertain".
-5. Give possible explanations, not confirmed diagnoses.
-6. Do not invent pesticide doses or chemical treatment instructions.
-7. Recommend consulting a local agricultural officer or expert
-   before applying pesticides.
-8. Return ONLY valid JSON. Do not use Markdown code fences.
+4. Distinguish visible symptoms from possible causes.
+5. If the image is unclear or insufficient, use status "uncertain".
+6. Do not claim that a disease is confirmed from an image alone.
+7. Do not invent pesticide doses, chemical mixtures or application rates.
+8. Prefer practical non-chemical precautions when appropriate.
+9. Recommend consulting a local agricultural expert before applying
+   pesticides or other chemical treatments.
+10. If the image does not show a plant, explain this clearly.
 
-Use exactly this JSON structure:
+RETURN ONLY VALID JSON.
+
+Use exactly this structure:
 
 {{
   "status": "possible or uncertain",
-  "crop_name": "{crop_name}",
-  "possible_disease": "Possible disease name or Unknown",
-  "visual_symptoms": ["visible symptom 1", "visible symptom 2"],
+  "crop_name": "Identified crop name or Unknown",
+  "possible_disease": "Possible disease or Unknown",
+  "visual_symptoms": [
+    "Visible symptom 1",
+    "Visible symptom 2"
+  ],
   "confidence_level": "low, medium or high",
-  "recommendations": ["practical recommendation 1"],
-  "expert_advice": "When the farmer should contact an expert",
-  "disclaimer": "AI suggestions are not a confirmed diagnosis."
+  "recommendations": [
+    "Practical recommendation 1",
+    "Practical recommendation 2"
+  ],
+  "expert_advice": "Additional advice for the farmer",
+  "disclaimer": "AI suggestions are preliminary and are not a confirmed diagnosis."
 }}
 
-Use "possible" only when there is reasonable visible evidence.
-Otherwise use "uncertain".
+Use status "possible" only when there is reasonable visible
+evidence of a possible plant health problem.
+
+Use status "uncertain" when the image is unclear, the crop
+cannot be identified, or the evidence is insufficient.
+
+For a healthy-looking plant, clearly state that no obvious
+disease symptoms were observed. Do not invent a disease.
+
+The crop_name field must contain the crop identified from
+the image, not automatically the farmer's selected option.
 """
 
     try:
@@ -181,7 +251,19 @@ Otherwise use "uncertain".
         if result.get("status") not in ["possible", "uncertain"]:
             result["status"] = "uncertain"
 
-        result["crop_name"] = crop_name
+        if not isinstance(result.get("crop_name"), str):
+            result["crop_name"] = "Unknown"
+
+        if not isinstance(result.get("possible_disease"), str):
+            result["possible_disease"] = "Unknown"
+
+        for field in ["visual_symptoms", "recommendations"]:
+            if not isinstance(result.get(field), list):
+                result[field] = []
+
+        for field in ["expert_advice", "disclaimer", "confidence_level"]:
+            if not isinstance(result.get(field), str):
+                result[field] = "Please consult an agricultural expert."
 
         return {
             "success": True,
@@ -189,7 +271,6 @@ Otherwise use "uncertain".
             "analysis": result
         }
 
-  
     except HTTPException:
         raise
 
@@ -198,6 +279,5 @@ Otherwise use "uncertain".
 
         raise HTTPException(
             status_code=502,
-            detail=f"Gemini Error: {str(error)}"
+            detail="AI diagnosis failed. Please try again later."
         )
-

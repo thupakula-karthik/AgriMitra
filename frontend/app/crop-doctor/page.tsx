@@ -15,16 +15,18 @@ interface DiagnosisResult {
   disclaimer: string;
 }
 
-const AI_API_URL = "http://127.0.0.1:8000";
+const AI_API_URL =
+  process.env.NEXT_PUBLIC_AI_API_URL || "http://127.0.0.1:8000";
 
 export default function CropDoctorPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
-  const [crop, setCrop] = useState("Rice");
+  const [crop, setCrop] = useState("Auto Detect");
   const [message, setMessage] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadedPath, setUploadedPath] = useState("");
-  const [diagnosis, setDiagnosis] = useState<DiagnosisResult | null>(null);
+  const [diagnosis, setDiagnosis] =
+    useState<DiagnosisResult | null>(null);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -38,7 +40,9 @@ export default function CropDoctorPage() {
     return () => URL.revokeObjectURL(imageUrl);
   }, [selectedFile]);
 
-  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleImageChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
     const file = e.target.files?.[0];
 
     setMessage("");
@@ -82,9 +86,9 @@ export default function CropDoctorPage() {
     setUploadedPath("");
 
     try {
-      // STEP 1: Check authentication.
-
       const supabase = createClient();
+
+      // STEP 1: Check authentication.
 
       const {
         data: { user },
@@ -113,16 +117,8 @@ export default function CropDoctorPage() {
 
       setUploadedPath(data.path);
 
-      // STEP 3: Handle Other crop selection.
-
-      if (crop === "Other") {
-        setMessage(
-          "Image saved securely in Supabase. AI diagnosis is currently available for Rice, Chilli, Tomato and Cotton."
-        );
-        return;
-      }
-
-      // STEP 4: Send image to Gemini through FastAPI.
+      // STEP 3: Send image to Gemini for automatic identification
+      // and disease analysis.
 
       const formData = new FormData();
 
@@ -146,21 +142,25 @@ export default function CropDoctorPage() {
         throw new Error("Invalid response received from AI.");
       }
 
-      // STEP 5: Display AI diagnosis.
+      // STEP 4: Display AI diagnosis.
 
       const analysis = responseData.analysis as DiagnosisResult;
 
       setDiagnosis(analysis);
 
-      // STEP 6: Save diagnosis history in Supabase.
+      // STEP 5: Save diagnosis history using the identified crop name.
+
+      const identifiedCrop =
+        analysis.crop_name || crop || "Unknown";
 
       const { error: historyError } = await supabase
         .from("crop_analyses")
         .insert({
           user_id: user.id,
-          crop_name: crop,
+          crop_name: identifiedCrop,
           image_path: data.path,
-          predicted_disease: analysis.possible_disease || "Uncertain",
+          predicted_disease:
+            analysis.possible_disease || "Uncertain",
           confidence: null,
           status:
             analysis.status === "uncertain"
@@ -170,7 +170,10 @@ export default function CropDoctorPage() {
         });
 
       if (historyError) {
-        console.error("Diagnosis history save error:", historyError);
+        console.error(
+          "Diagnosis history save error:",
+          historyError
+        );
 
         setMessage(
           "AI analysis completed, but saving diagnosis history failed: " +
@@ -213,8 +216,8 @@ export default function CropDoctorPage() {
         <h1>CropDoctor</h1>
 
         <p>
-          Identify crop problems, understand symptoms and learn
-          how to protect your crops.
+          Identify crops, analyze possible plant diseases and
+          learn how to protect your crops.
         </p>
       </section>
 
@@ -223,7 +226,7 @@ export default function CropDoctorPage() {
           <h2>Upload Your Crop Image</h2>
 
           <p>
-            Select a clear photograph of the affected leaf or crop.
+            Select your crop or let AI automatically identify it.
           </p>
 
           <label htmlFor="crop-select">Select Crop</label>
@@ -238,12 +241,57 @@ export default function CropDoctorPage() {
               setDiagnosis(null);
             }}
           >
-            <option>Rice</option>
-            <option>Chilli</option>
-            <option>Tomato</option>
-            <option>Cotton</option>
-            <option>Other</option>
+            <option value="Auto Detect">
+              Auto Detect Crop (Recommended)
+            </option>
+
+            <optgroup label="Cereals">
+              <option>Rice</option>
+              <option>Wheat</option>
+              <option>Maize</option>
+              <option>Millet</option>
+            </optgroup>
+
+            <optgroup label="Vegetables">
+              <option>Chilli</option>
+              <option>Tomato</option>
+              <option>Brinjal</option>
+              <option>Potato</option>
+              <option>Onion</option>
+              <option>Okra</option>
+              <option>Cabbage</option>
+              <option>Cauliflower</option>
+            </optgroup>
+
+            <optgroup label="Fruits">
+              <option>Mango</option>
+              <option>Banana</option>
+              <option>Grapes</option>
+              <option>Papaya</option>
+              <option>Citrus</option>
+              <option>Guava</option>
+            </optgroup>
+
+            <optgroup label="Pulses and Oilseeds">
+              <option>Groundnut</option>
+              <option>Soybean</option>
+              <option>Chickpea</option>
+              <option>Green Gram</option>
+              <option>Pigeon Pea</option>
+              <option>Sunflower</option>
+            </optgroup>
+
+            <optgroup label="Other Crops">
+              <option>Cotton</option>
+              <option>Sugarcane</option>
+              <option>Other</option>
+            </optgroup>
           </select>
+
+          <p className="cropdoctor-note">
+            Don't see your crop? Choose Auto Detect or Other.
+            AI will attempt to identify the plant from the image.
+          </p>
 
           <label htmlFor="crop-image" className="upload-area">
             <span className="upload-icon">📷</span>
@@ -271,7 +319,10 @@ export default function CropDoctorPage() {
 
               <p>{selectedFile?.name}</p>
 
-              <p>Selected crop: {crop}</p>
+              <p>
+                Selected crop:{" "}
+                {crop === "Auto Detect" ? "AI will identify" : crop}
+              </p>
             </div>
           )}
 
@@ -283,7 +334,7 @@ export default function CropDoctorPage() {
           >
             {uploading
               ? "Uploading and Analyzing..."
-              : "Analyze Crop Image"}
+              : "Identify Crop & Analyze"}
           </button>
 
           {message && (
@@ -303,12 +354,19 @@ export default function CropDoctorPage() {
           <h3>📸 Tips for a Good Photograph</h3>
 
           <ul>
-            <li>Take a clear photograph of the affected leaf.</li>
+            <li>Take a clear photograph of the plant.</li>
+            <li>Capture affected leaves or fruits closely.</li>
             <li>Use natural lighting.</li>
-            <li>Keep the affected area visible.</li>
             <li>Avoid blurry or very dark images.</li>
             <li>Include the whole leaf when possible.</li>
           </ul>
+
+          <h3>🌾 Multiple Crop Support</h3>
+
+          <p>
+            CropDoctor can attempt to identify different cereals,
+            vegetables, fruits, pulses, oilseeds and other crops.
+          </p>
         </aside>
       </section>
 
@@ -317,7 +375,8 @@ export default function CropDoctorPage() {
           <h2>🌿 Crop Analysis Result</h2>
 
           <p>
-            <strong>Selected Crop:</strong> {diagnosis.crop_name}
+            <strong>Identified Crop:</strong>{" "}
+            {diagnosis.crop_name}
           </p>
 
           <p>
@@ -326,7 +385,8 @@ export default function CropDoctorPage() {
           </p>
 
           <p>
-            <strong>Analysis Status:</strong> {diagnosis.status}
+            <strong>Analysis Status:</strong>{" "}
+            {diagnosis.status}
           </p>
 
           <p>
@@ -345,9 +405,11 @@ export default function CropDoctorPage() {
           <h3>Recommendations</h3>
 
           <ul>
-            {diagnosis.recommendations?.map((recommendation, index) => (
-              <li key={index}>{recommendation}</li>
-            ))}
+            {diagnosis.recommendations?.map(
+              (recommendation, index) => (
+                <li key={index}>{recommendation}</li>
+              )
+            )}
           </ul>
 
           <h3>Expert Advice</h3>
