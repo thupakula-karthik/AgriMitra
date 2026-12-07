@@ -11,8 +11,10 @@ export async function GET(request: NextRequest) {
     const apiKey = process.env.DATA_GOV_IN_API_KEY;
 
     if (!apiKey) {
+      console.error("[MANDI API] DATA_GOV_IN_API_KEY is missing.");
+
       return NextResponse.json(
-        { error: "Mandi API key is missing. Check frontend/.env.local." },
+        { error: "Mandi API key is missing. Check Vercel environment variables." },
         { status: 500 }
       );
     }
@@ -56,18 +58,28 @@ export async function GET(request: NextRequest) {
     const response = await fetch(`${API_URL}?${apiParams.toString()}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
+      signal: AbortSignal.timeout(20000),
     });
 
     if (!response.ok) {
+      const errorText = await response.text();
+
+      console.error("[MANDI API] Data.gov.in error:", {
+        status: response.status,
+        response: errorText.slice(0, 500),
+      });
+
       return NextResponse.json(
         { error: "The official mandi data service could not be reached." },
-        { status: response.status }
+        { status: 502 }
       );
     }
 
     const data = await response.json();
 
     if (data.status === "error") {
+      console.error("[MANDI API] Provider error:", data.message);
+
       return NextResponse.json(
         { error: data.message || "Mandi data request failed." },
         { status: 502 }
@@ -75,7 +87,8 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({
-      title: "Current Daily Price of Various Commodities from Various Markets (Mandi)",
+      title:
+        "Current Daily Price of Various Commodities from Various Markets (Mandi)",
       records: data.records || [],
       total: Number(data.total || 0),
       count: Number(data.count || 0),
@@ -83,7 +96,9 @@ export async function GET(request: NextRequest) {
       offset,
       updated_date: data.updated_date || null,
     });
-  } catch {
+  } catch (error) {
+    console.error("[MANDI API ERROR]:", error);
+
     return NextResponse.json(
       { error: "Unable to load mandi prices. Please try again." },
       { status: 500 }
