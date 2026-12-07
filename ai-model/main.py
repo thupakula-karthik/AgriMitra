@@ -192,10 +192,10 @@ Otherwise use "uncertain".
     except HTTPException:
         raise
 
-    except Exception as error:
-        print("Gemini diagnosis error:", str(error))
+   except Exception as error:
+    print("Gemini diagnosis error:", str(error))
 
-        raise HTTPException(
-            status_code=502,
-            detail="Crop analysis failed. Please try again later."
-        )
+    raise HTTPException(
+        status_code=502,
+        detail=f"Gemini Error: {str(error)}"
+    )
