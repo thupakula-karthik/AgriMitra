@@ -189,13 +189,15 @@ Otherwise use "uncertain".
             "analysis": result
         }
 
+  
     except HTTPException:
         raise
 
-   except Exception as error:
-    print("Gemini diagnosis error:", str(error))
+    except Exception as error:
+        print("Gemini diagnosis error:", str(error))
 
-    raise HTTPException(
-        status_code=502,
-        detail=f"Gemini Error: {str(error)}"
-    )
+        raise HTTPException(
+            status_code=502,
+            detail=f"Gemini Error: {str(error)}"
+        )
+
