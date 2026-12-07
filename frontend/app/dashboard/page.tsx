@@ -30,7 +30,6 @@ const translations = {
     description: "Your smart agriculture journey starts here.",
     profile: "Farmer Profile",
     viewProfile: "View Profile",
-    hideProfile: "Hide Profile",
     editProfile: "Edit Profile",
     save: "Save Changes",
     cancel: "Cancel",
@@ -73,7 +72,6 @@ const translations = {
     description: "మీ స్మార్ట్ వ్యవసాయ ప్రయాణం ఇక్కడ ప్రారంభమవుతుంది.",
     profile: "రైతు ప్రొఫైల్",
     viewProfile: "ప్రొఫైల్ చూడండి",
-    hideProfile: "ప్రొఫైల్ దాచండి",
     editProfile: "ప్రొఫైల్ సవరించండి",
     save: "మార్పులను సేవ్ చేయండి",
     cancel: "రద్దు చేయండి",
@@ -119,6 +117,7 @@ export default function DashboardPage() {
 
   const [userId, setUserId] = useState("");
   const [profile, setProfile] = useState<FarmerProfile | null>(null);
+
   const [editForm, setEditForm] = useState<FarmerProfile>({
     full_name: "",
     phone: "",
@@ -132,6 +131,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [message, setMessage] = useState("");
+
   const [profileOpen, setProfileOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -169,9 +169,7 @@ export default function DashboardPage() {
 
         const { data, error } = await supabase
           .from("profiles")
-          .select(
-            "full_name, phone, village, district, state, preferred_language"
-          )
+          .select("full_name, phone, village, district, state, preferred_language")
           .eq("id", currentUserId)
           .maybeSingle();
 
@@ -220,6 +218,8 @@ export default function DashboardPage() {
         }
 
         await loadNotifications();
+
+        if (!active) return;
 
         notificationChannel = supabase
           .channel("dashboard-notifications")
@@ -403,68 +403,11 @@ export default function DashboardPage() {
       </header>
 
       <div className="dashboard-layout">
-        <div className="dashboard-main">
-          <section className="dashboard-welcome">
-            <p className="dashboard-label">{t.dashboard}</p>
-            <h1>{t.welcome}, {farmerName}! 🌾</h1>
-            <p>{t.tagline}</p>
-            <p>{t.description}</p>
-          </section>
 
-          {message && (
-            <div className="dashboard-message">{message}</div>
-          )}
-
-          <h2 className="services-heading">{t.services} 🌱</h2>
-
-          <section className="dashboard-services">
-            <article className="dashboard-service">
-              <div style={{ fontSize: "36px" }}>🩺</div>
-              <h3>{t.cropDoctor}</h3>
-              <p>{t.cropDescription}</p>
-              <button
-                style={greenButton}
-                onClick={() => router.push("/crop-doctor")}
-              >
-                {t.openCrop} →
-              </button>
-            </article>
-
-            <article className="dashboard-service">
-              <div style={{ fontSize: "36px" }}>📋</div>
-              <h3>{t.history}</h3>
-              <p>{t.historyDescription}</p>
-              <button
-                style={greenButton}
-                onClick={() => router.push("/diagnosis-history")}
-              >
-                {t.viewHistory} →
-              </button>
-            </article>
-
-            <article className="dashboard-service">
-              <div style={{ fontSize: "36px" }}>🌱</div>
-              <h3>{t.community}</h3>
-              <p>{t.communityDescription}</p>
-              <button
-                style={greenButton}
-                onClick={() => router.push("/community")}
-              >
-                {t.openCommunity} →
-              </button>
-            </article>
-
-            <article className="dashboard-service">
-              <div style={{ fontSize: "36px" }}>📚</div>
-              <h3>{t.knowledge}</h3>
-              <p>{t.knowledgeDescription}</p>
-              <span className="coming-soon">{t.comingSoon}</span>
-            </article>
-          </section>
-        </div>
-
+        {/* PROFILE AND NOTIFICATIONS AT THE TOP */}
         <aside className="dashboard-sidebar">
-          {/* COLLAPSIBLE FARMER PROFILE */}
+
+          {/* FARMER PROFILE */}
           <section className="sidebar-card">
             <button
               className="profile-toggle"
@@ -625,17 +568,78 @@ export default function DashboardPage() {
             </button>
           </section>
         </aside>
+
+        {/* WELCOME AND SERVICES BELOW */}
+        <div className="dashboard-main">
+
+          <section className="dashboard-welcome">
+            <p className="dashboard-label">{t.dashboard}</p>
+            <h1>{t.welcome}, {farmerName}! 🌾</h1>
+            <p>{t.tagline}</p>
+            <p>{t.description}</p>
+          </section>
+
+          {message && (
+            <div className="dashboard-message">{message}</div>
+          )}
+
+          <h2 className="services-heading">{t.services} 🌱</h2>
+
+          <section className="dashboard-services">
+            <article className="dashboard-service">
+              <div style={{ fontSize: "36px" }}>🩺</div>
+              <h3>{t.cropDoctor}</h3>
+              <p>{t.cropDescription}</p>
+              <button
+                style={greenButton}
+                onClick={() => router.push("/crop-doctor")}
+              >
+                {t.openCrop} →
+              </button>
+            </article>
+
+            <article className="dashboard-service">
+              <div style={{ fontSize: "36px" }}>📋</div>
+              <h3>{t.history}</h3>
+              <p>{t.historyDescription}</p>
+              <button
+                style={greenButton}
+                onClick={() => router.push("/diagnosis-history")}
+              >
+                {t.viewHistory} →
+              </button>
+            </article>
+
+            <article className="dashboard-service">
+              <div style={{ fontSize: "36px" }}>🌱</div>
+              <h3>{t.community}</h3>
+              <p>{t.communityDescription}</p>
+              <button
+                style={greenButton}
+                onClick={() => router.push("/community")}
+              >
+                {t.openCommunity} →
+              </button>
+            </article>
+
+            <article className="dashboard-service">
+              <div style={{ fontSize: "36px" }}>📚</div>
+              <h3>{t.knowledge}</h3>
+              <p>{t.knowledgeDescription}</p>
+              <span className="coming-soon">{t.comingSoon}</span>
+            </article>
+          </section>
+        </div>
       </div>
 
       <style jsx>{`
         .dashboard-layout {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr) 330px;
-          gap: 24px;
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
           max-width: 1400px;
           margin: 0 auto;
           padding: 24px;
-          align-items: start;
         }
 
         .dashboard-main {
@@ -643,11 +647,10 @@ export default function DashboardPage() {
         }
 
         .dashboard-sidebar {
-          display: flex;
-          flex-direction: column;
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 18px;
-          position: sticky;
-          top: 20px;
+          width: 100%;
         }
 
         .sidebar-card {
@@ -657,6 +660,7 @@ export default function DashboardPage() {
           border-radius: 14px;
           padding: 18px;
           box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+          min-width: 0;
         }
 
         .profile-toggle {
@@ -784,6 +788,7 @@ export default function DashboardPage() {
         .notification-error {
           font-size: 13px;
           color: #b42318;
+          overflow-wrap: anywhere;
         }
 
         .view-community-button {
@@ -799,13 +804,7 @@ export default function DashboardPage() {
         }
 
         @media (max-width: 900px) {
-          .dashboard-layout {
-            grid-template-columns: 1fr;
-          }
-
           .dashboard-sidebar {
-            position: static;
-            display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
