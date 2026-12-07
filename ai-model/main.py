@@ -3,9 +3,11 @@ import os
 import io
 import json
 import asyncio
+import logging
 import urllib.request
 import urllib.parse
 import urllib.error
+import traceback
 
 from fastapi import (
     FastAPI,
@@ -23,6 +25,17 @@ from google.genai import types
 
 load_dotenv()
 
+# --------------------------------------------------
+# LOGGING
+# --------------------------------------------------
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+)
+
+logger = logging.getLogger("agrimitra")
+
 
 # --------------------------------------------------
 # APPLICATION CONFIGURATION
@@ -31,13 +44,14 @@ load_dotenv()
 app = FastAPI(
     title="AgriMitra AI Backend",
     description="CropDoctor AI and Mandi Market Price API",
-    version="4.0.0",
+    version="4.1.0",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
+        "http://localhost:3001",
         "https://agrimitra-itfdsmjfu-karthik-3cc2.vercel.app",
         "https://agrimitratwo.vercel.app",
     ],
@@ -76,7 +90,7 @@ MANDI_API_URL = (
 def home():
     return {
         "message": "AgriMitra AI backend is running!",
-        "version": "4.0.0",
+        "version": "4.1.0",
         "supported_crops": "Multiple crop types - automatic identification",
         "features": [
             "Crop identification",
@@ -86,7 +100,7 @@ def home():
             "Mandi market prices",
             "State-wise mandi districts",
         ],
-        "ai_status": "Gemini API configured",
+        "ai_status": "Gemini API available",
         "mandi_status": "Mandi API proxy available",
     }
 
@@ -95,70 +109,21 @@ def home():
 def health():
     return {
         "status": "healthy",
-        "version": "4.0.0",
+        "version": "4.1.0",
     }
 
 
 # --------------------------------------------------
-# MANDI API HELPER
+# MANDI API CONFIGURATION
 # --------------------------------------------------
 
-def fetch_mandi_data(params):
-    """
-    Connects to the official data.gov.in API.
-
-    Uses Python's built-in urllib so no additional
-    HTTP package is required.
-    """
-
-    query_string = urllib.parse.urlencode(params)
-
-    url = f"{MANDI_API_URL}?{query_string}"
-
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "AgriMitra/4.0",
-        },
-        method="GET",
-    )
-
-    try:
-        with urllib.request.urlopen(
-            request,
-            timeout=25,
-        ) as response:
-
-            response_text = response.read().decode("utf-8")
-
-            return response.status, json.loads(response_text)
-
-    except urllib.error.HTTPError as error:
-
-        error_text = error.read().decode(
-            "utf-8",
-            errors="replace",
-        )
-
-        print(
-            "[MANDI PROVIDER HTTP ERROR]",
-            error.code,
-            error_text[:500],
-        )
-
-        try:
-            error_data = json.loads(error_text)
-        except Exception:
-            error_data = {"message": error_text}
-
-        return error.code, error_data
-
-
 def get_mandi_api_key():
+
     api_key = os.getenv("DATA_GOV_IN_API_KEY")
 
     if not api_key:
+        logger.error("DATA_GOV_IN_API_KEY is missing.")
+
         raise HTTPException(
             status_code=503,
             detail="Mandi API key is not configured on Render.",
@@ -168,18 +133,104 @@ def get_mandi_api_key():
 
 
 # --------------------------------------------------
+# MANDI API HELPER
+# --------------------------------------------------
+
+def fetch_mandi_data(params):
+
+    query_string = urllib.parse.urlencode(params)
+
+    url = f"{MANDI_API_URL}?{query_string}"
+
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "AgriMitra/4.1",
+        },
+        method="GET",
+    )
+
+    try:
+
+        logger.info("Sending request to official mandi data service.")
+
+        with urllib.request.urlopen(
+            request,
+            timeout=30,
+        ) as response:
+
+            response_text = response.read().decode("utf-8")
+
+            data = json.loads(response_text)
+
+            logger.info(
+                "Mandi provider responded successfully. HTTP %s",
+                response.status,
+            )
+
+            return response.status, data
+
+    except urllib.error.HTTPError as error:
+
+        error_text = error.read().decode(
+            "utf-8",
+            errors="replace",
+        )
+
+        logger.error(
+            "MANDI PROVIDER HTTP ERROR: status=%s, response=%s",
+            error.code,
+            error_text[:1000],
+        )
+
+        raise
+
+    except urllib.error.URLError as error:
+
+        logger.error(
+            "MANDI PROVIDER CONNECTION ERROR: %r",
+            error.reason,
+        )
+
+        raise
+
+    except TimeoutError:
+
+        logger.exception("MANDI PROVIDER CONNECTION TIMEOUT")
+
+        raise
+
+    except json.JSONDecodeError:
+
+        logger.exception(
+            "MANDI PROVIDER RETURNED INVALID JSON"
+        )
+
+        raise
+
+    except Exception:
+
+        logger.exception(
+            "UNEXPECTED ERROR WHILE FETCHING MANDI DATA"
+        )
+
+        raise
+
+
+# --------------------------------------------------
 # MANDI MARKET PRICES
 # --------------------------------------------------
 
 @app.get("/mandi")
 async def get_mandi_prices(
-    state: str = Query(None),
-    district: str = Query(None),
-    market: str = Query(None),
-    commodity: str = Query(None),
-    variety: str = Query(None),
-    limit: int = Query(50, ge=1, le=100),
-    offset: int = Query(0, ge=0),
+    state: str = Query(default=None),
+    district: str = Query(default=None),
+    market: str = Query(default=None),
+    commodity: str = Query(default=None),
+    variety: str = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
 
     try:
@@ -223,10 +274,9 @@ async def get_mandi_prices(
 
         if status_code != 200:
 
-            print(
-                "[MANDI API] Provider returned:",
+            logger.error(
+                "Mandi provider returned HTTP status %s",
                 status_code,
-                data,
             )
 
             raise HTTPException(
@@ -236,12 +286,14 @@ async def get_mandi_prices(
 
         if data.get("status") == "error":
 
+            logger.error(
+                "Mandi provider API error: %s",
+                data.get("message", "Unknown provider error"),
+            )
+
             raise HTTPException(
                 status_code=502,
-                detail=data.get(
-                    "message",
-                    "Mandi data request failed.",
-                ),
+                detail="Official mandi data service returned an error.",
             )
 
         return {
@@ -260,9 +312,11 @@ async def get_mandi_prices(
     except HTTPException:
         raise
 
-    except Exception as error:
+    except Exception:
 
-        print("[MANDI API ERROR]:", repr(error))
+        logger.exception(
+            "MANDI API REQUEST FAILED"
+        )
 
         raise HTTPException(
             status_code=502,
@@ -315,12 +369,14 @@ async def get_mandi_districts(
 
             if data.get("status") == "error":
 
+                logger.error(
+                    "District provider API error: %s",
+                    data.get("message", "Unknown provider error"),
+                )
+
                 raise HTTPException(
                     status_code=502,
-                    detail=data.get(
-                        "message",
-                        "District data request failed.",
-                    ),
+                    detail="Unable to retrieve district data.",
                 )
 
             records = data.get("records") or []
@@ -355,16 +411,19 @@ async def get_mandi_districts(
             "district_count": len(district_list),
             "total_records": total,
             "complete": (
-                offset >= total or total <= max_records
+                offset >= total
+                or total <= max_records
             ),
         }
 
     except HTTPException:
         raise
 
-    except Exception as error:
+    except Exception:
 
-        print("[MANDI DISTRICTS ERROR]:", repr(error))
+        logger.exception(
+            "MANDI DISTRICTS REQUEST FAILED"
+        )
 
         raise HTTPException(
             status_code=502,
@@ -510,9 +569,9 @@ system designed to help farmers in India.
 YOUR MAIN TASKS:
 
 1. Identify the crop visible in the image.
-2. Examine visible leaves, stems, fruits, flowers and other plant parts.
-3. Look for visible disease symptoms, pest damage or nutrient-related
-   symptoms where there is reasonable visual evidence.
+2. Examine visible leaves, stems, fruits, flowers and plant parts.
+3. Look for visible disease symptoms, pest damage or
+   nutrient-related symptoms where there is reasonable evidence.
 4. Provide practical, general farming recommendations.
 
 CROP IDENTIFICATION:
@@ -674,11 +733,10 @@ the image, not automatically the farmer's selected option.
     except HTTPException:
         raise
 
-    except Exception as error:
+    except Exception:
 
-        print(
-            "[GEMINI DIAGNOSIS ERROR]:",
-            str(error),
+        logger.exception(
+            "GEMINI DIAGNOSIS FAILED"
         )
 
         raise HTTPException(
