@@ -7,7 +7,7 @@ const services = [
     title: "AI Crop Doctor",
     description:
       "Upload a crop or leaf photograph and get AI-assisted disease identification and educational guidance.",
-    link: "#crop-doctor",
+    link: "/crop-doctor",
     button: "Explore Crop Doctor",
   },
   {
@@ -15,7 +15,7 @@ const services = [
     title: "AgriConnect",
     description:
       "Connect with farmers, share farming problems and receive guidance from agricultural experts.",
-    link: "#community",
+    link: "/community",
     button: "Join Community",
   },
   {
@@ -39,47 +39,52 @@ export default function Home() {
   return (
     <main>
       {/* NAVIGATION */}
-    
-<header className="navbar">
-  <a href="#" className="logo">
-    🌱 Agri<span>Mitra</span>
-  </a>
+      <header className="navbar">
+        <a href="#" className="logo">
+          🌱 Agri<span>Mitra</span>
+        </a>
 
-  {/* Desktop Navigation */}
-  <nav className="nav-links">
-    <a href="#">Home</a>
-    <a href="#crop-doctor">Crop Doctor</a>
-    <a href="#community">Community</a>
-    <a href="#learning">Learn</a>
-    <a href="#about">About Us</a>
-  </nav>
+        <nav className="nav-links">
+          <a href="#">Home</a>
+          <a href="#crop-doctor">Crop Doctor</a>
+          <a href="#community">Community</a>
+          <a href="#learning">Learn</a>
+          <a href="#about">About Us</a>
+        </nav>
 
-  <div className="nav-actions">
-    <select className="language" aria-label="Select language">
-      <option value="en">English</option>
-      <option value="te">తెలుగు</option>
-      <option value="hi">हिन्दी</option>
-    </select>
+        <div className="nav-actions">
+          <select className="language" aria-label="Select language">
+            <option value="en">English</option>
+            <option value="te">తెలుగు</option>
+            <option value="hi">हिन्दी</option>
+          </select>
 
-    <a href="#community" className="login-btn">
-      Get Started
-    </a>
-  </div>
+          <a href="/login" className="login-btn">
+            Farmer Login
+          </a>
 
-  {/* Mobile Hamburger Menu */}
-  <details className="mobile-menu">
-    <summary aria-label="Open navigation menu">☰</summary>
+          <a href="/register" className="primary-btn">
+            Sign Up
+          </a>
+        </div>
 
-    <nav className="mobile-menu-links">
-      <a href="#">Home</a>
-      <a href="#crop-doctor">Crop Doctor</a>
-      <a href="#community">Community</a>
-      <a href="#learning">Learn</a>
-      <a href="#about">About Us</a>
-      <a href="#community">Get Started →</a>
-    </nav>
-  </details>
-</header>
+        {/* MOBILE MENU */}
+        <details className="mobile-menu">
+          <summary aria-label="Open navigation menu">☰</summary>
+
+          <nav className="mobile-menu-links">
+            <a href="#">Home</a>
+            <a href="/login">Farmer Login</a>
+            <a href="/register">New Farmer? Sign Up</a>
+            <a href="/dashboard">Farmer Dashboard</a>
+            <a href="#crop-doctor">Crop Doctor</a>
+            <a href="#community">Community</a>
+            <a href="#learning">Learn</a>
+            <a href="#about">About Us</a>
+          </nav>
+        </details>
+      </header>
+
       {/* HERO SECTION */}
       <section className="hero">
         <div className="hero-content">
@@ -100,11 +105,12 @@ export default function Home() {
           </p>
 
           <div className="hero-buttons">
-            <a href="#crop-doctor" className="primary-btn">
-              🔍 Detect Crop Disease
+            <a href="/login" className="primary-btn">
+              👨‍🌾 Farmer Login
             </a>
-            <a href="#community" className="secondary-btn">
-              Explore Community →
+
+            <a href="/register" className="secondary-btn">
+              🌱 Register as a Farmer →
             </a>
           </div>
 
@@ -125,12 +131,35 @@ export default function Home() {
               Technology meets agriculture
             </div>
           </div>
+
           <div className="floating-card">
             <span>🌿</span>
             <div>
               <strong>Smart Farming</strong>
               <small>Knowledge at your fingertips</small>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FARMER ACCESS */}
+      <section className="section" id="farmer-access">
+        <div className="section-heading">
+          <span className="eyebrow">WELCOME TO AGRIMITRA</span>
+          <h2>Your Farming Journey Starts Here</h2>
+          <p>
+            Already a member? Login. New to AgriMitra? Create
+            your free farmer account.
+          </p>
+
+          <div className="hero-buttons">
+            <a href="/login" className="primary-btn">
+              Farmer Login →
+            </a>
+
+            <a href="/register" className="secondary-btn">
+              Create New Account →
+            </a>
           </div>
         </div>
       </section>
@@ -152,9 +181,7 @@ export default function Home() {
               <div className="service-icon">{service.icon}</div>
               <h3>{service.title}</h3>
               <p>{service.description}</p>
-              <a href={service.link}>
-                {service.button} →
-              </a>
+              <a href={service.link}>{service.button} →</a>
             </article>
           ))}
         </div>
@@ -169,9 +196,11 @@ export default function Home() {
             Get preliminary AI-assisted crop disease information
             by uploading a photograph of your plant or leaf.
           </p>
-          <a href="#about" className="primary-btn">
-            Explore AI Crop Doctor →
+
+          <a href="/login" className="primary-btn">
+            Login to Use Crop Doctor →
           </a>
+
           <small>
             AI results are preliminary and should be verified
             by an agricultural expert.
@@ -200,7 +229,7 @@ export default function Home() {
               <div className="crop-icon">{crop.icon}</div>
               <h3>{crop.name}</h3>
               <p>{crop.description}</p>
-              <a href="#about">Learn More →</a>
+              <a href="/login">Learn More →</a>
             </article>
           ))}
         </div>
@@ -215,10 +244,12 @@ export default function Home() {
             Share your farming questions, learn from other
             farmers and connect with agricultural experts.
           </p>
-          <a href="#about" className="white-btn">
-            Join AgriConnect →
+
+          <a href="/login" className="white-btn">
+            Login to Join AgriConnect →
           </a>
         </div>
+
         <div className="community-art">👨‍🌾 🤝 👩‍🌾</div>
       </section>
 
@@ -243,9 +274,10 @@ export default function Home() {
         </div>
 
         <div className="footer-links">
+          <a href="/login">Farmer Login</a>
+          <a href="/register">Farmer Sign Up</a>
+          <a href="/dashboard">Dashboard</a>
           <a href="#services">Services</a>
-          <a href="#crop-doctor">Crop Doctor</a>
-          <a href="#community">Community</a>
           <a href="#about">About</a>
         </div>
 
