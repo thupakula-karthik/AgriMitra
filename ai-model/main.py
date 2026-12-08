@@ -8,6 +8,7 @@ import hashlib
 import urllib.request
 import urllib.parse
 import urllib.error
+import socket
 from datetime import datetime, timezone
 
 from fastapi import (
@@ -117,7 +118,91 @@ def health():
         "status": "healthy",
         "version": APP_VERSION,
     }
+# --------------------------------------------------
+# TEMPORARY MANDI NETWORK DIAGNOSTIC
+# --------------------------------------------------
 
+@app.get("/diagnostics/mandi-connectivity")
+def diagnose_mandi_connectivity():
+
+    hostname = "api.data.gov.in"
+
+    result = {
+        "diagnostic": "AgriMitra Mandi Connectivity",
+        "hostname": hostname,
+        "dns": "not_tested",
+        "https": "not_tested",
+        "connection": "not_tested",
+    }
+
+    # Test DNS resolution
+    try:
+        socket.getaddrinfo(
+            hostname,
+            443,
+            type=socket.SOCK_STREAM,
+        )
+
+        result["dns"] = "success"
+
+    except socket.gaierror as error:
+
+        result["dns"] = "failed"
+        result["error"] = str(error)
+
+        return result
+
+    # Test HTTPS without an API key.
+    # HTTP 401 or 403 still means the connection succeeded.
+    test_url = (
+        f"{MANDI_API_URL}"
+        "?format=json&limit=1"
+    )
+
+    request = urllib.request.Request(
+        test_url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "AgriMitra-Diagnostic/1.0",
+        },
+        method="GET",
+    )
+
+    try:
+
+        with urllib.request.urlopen(
+            request,
+            timeout=20,
+        ) as response:
+
+            result["https"] = "success"
+            result["connection"] = "success"
+            result["http_status"] = response.status
+
+    except urllib.error.HTTPError as error:
+
+        result["https"] = "success"
+        result["connection"] = "success"
+        result["http_status"] = error.code
+
+        result["message"] = (
+            "Server reached data.gov.in. "
+            "Authentication may be required."
+        )
+
+    except urllib.error.URLError as error:
+
+        result["https"] = "failed"
+        result["connection"] = "failed"
+        result["error"] = str(error.reason)
+
+    except Exception as error:
+
+        result["https"] = "failed"
+        result["connection"] = "failed"
+        result["error"] = str(error)
+
+    return result
 
 # --------------------------------------------------
 # ENVIRONMENT HELPERS
