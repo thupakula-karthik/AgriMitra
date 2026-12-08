@@ -1,0 +1,62 @@
+
+name: Test Official Mandi API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-mandi:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test data.gov.in connection
+        env:
+          API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import json
+          import urllib.request
+          import urllib.parse
+
+          key = os.environ.get("API_KEY")
+
+          if not key:
+              raise SystemExit("API key secret is missing")
+
+          resource = "9ef84268-d588-465a-a308-a864a43d0070"
+
+          params = urllib.parse.urlencode({
+              "api-key": key,
+              "format": "json",
+              "limit": 5,
+              "offset": 0
+          })
+
+          url = (
+              "https://api.data.gov.in/resource/"
+              + resource + "?" + params
+          )
+
+          request = urllib.request.Request(
+              url,
+              headers={"Accept": "application/json"}
+          )
+
+          with urllib.request.urlopen(request, timeout=30) as response:
+              data = json.loads(response.read().decode("utf-8"))
+
+          print("HTTP: SUCCESS")
+          print("Dataset:", data.get("title"))
+          print("Updated:", data.get("updated_date"))
+          print("Total:", data.get("total"))
+          print("Records:", data.get("count"))
+
+          for record in data.get("records", []):
+              print(
+                  record.get("state"),
+                  record.get("district"),
+                  record.get("commodity"),
+                  record.get("modal_price")
+              )
+          PY
