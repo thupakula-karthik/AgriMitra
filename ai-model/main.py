@@ -262,6 +262,7 @@ def fetch_mandi_data(params):
 # SUPABASE REST API
 # --------------------------------------------------
 
+
 def supabase_request(
     method,
     query_params=None,
@@ -280,22 +281,44 @@ def supabase_request(
             doseq=True,
         )
 
+    # New sb_secret_ keys are sent through apikey.
+    # Do not send them as JWT Bearer tokens.
     headers = {
         "apikey": service_key,
-        "Authorization": f"Bearer {service_key}",
         "Accept": "application/json",
     }
 
     if extra_headers:
         headers.update(extra_headers)
 
-    return http_json_request(
-        url,
-        method=method,
-        headers=headers,
-        body=body,
-        timeout=30,
-    )
+    try:
+        return http_json_request(
+            url,
+            method=method,
+            headers=headers,
+            body=body,
+            timeout=30,
+        )
+
+    except urllib.error.HTTPError as error:
+        error_text = error.read().decode(
+            "utf-8",
+            errors="replace",
+        )
+
+        logger.error(
+            "SUPABASE CACHE HTTP ERROR: status=%s response=%s",
+            error.code,
+            error_text[:1500],
+        )
+
+        raise
+
+    except Exception:
+        logger.exception(
+            "SUPABASE CACHE REQUEST FAILED"
+        )
+        raise
 
 
 # --------------------------------------------------
