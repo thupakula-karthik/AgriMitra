@@ -122,6 +122,10 @@ export default function MandiPricesPage() {
   const [updated, setUpdated] = useState("");
   const [total, setTotal] = useState(0);
 
+  // Format government mandi price
+  const formatPrice = (price: number) =>
+    `₹${Number(price).toLocaleString("en-IN")}`;
+
   // Load mandi prices
   const loadPrices = useCallback(async () => {
     setLoading(true);
@@ -188,15 +192,14 @@ export default function MandiPricesPage() {
       return;
     }
 
-    // Telangana uses its complete official master list.
-    // It does not depend on today's available mandi prices.
+    // Telangana uses its complete district master list.
     if (state.trim().toLowerCase() === "telangana") {
       setDistricts(TELANGANA_DISTRICTS);
       setDistrictLoading(false);
       return;
     }
 
-    // Other states continue using the existing districts API.
+    // Other states use the existing districts API.
     setDistrictLoading(true);
 
     try {
@@ -234,9 +237,6 @@ export default function MandiPricesPage() {
     loadDistricts();
   }, [loadDistricts]);
 
-  const formatPrice = (price: number) =>
-    `₹${Number(price).toLocaleString("en-IN")}`;
-
   return (
     <main style={styles.page}>
       <div style={styles.container}>
@@ -259,7 +259,7 @@ export default function MandiPricesPage() {
           </div>
         </header>
 
-        {/* Information */}
+        {/* Government Market Information */}
         <section style={styles.info}>
           <strong>📊 Government Market Data</strong>
 
@@ -267,6 +267,27 @@ export default function MandiPricesPage() {
             Check daily minimum, maximum and modal prices
             from the official Government of India mandi dataset.
           </p>
+
+          <div style={styles.unitNote}>
+            <strong>💡 Understanding Price Units</strong>
+
+            <p>
+              1 Quintal = 100 kg
+            </p>
+
+            <p>
+              Most mandi crop prices are reported in
+              ₹/Quintal. However, certain commodities or
+              varieties may use ₹/Number or another unit.
+            </p>
+
+            <p>
+              AgriMitra displays the original government
+              price values without changing them. Always
+              verify the applicable commodity unit before
+              making a selling decision.
+            </p>
+          </div>
         </section>
 
         {/* Filters */}
@@ -429,6 +450,7 @@ export default function MandiPricesPage() {
                   </span>
                 </div>
 
+                {/* Market Prices */}
                 <div style={styles.priceGrid}>
                   <div style={styles.priceBox}>
                     <span style={styles.priceLabel}>
@@ -460,6 +482,13 @@ export default function MandiPricesPage() {
                     </strong>
                   </div>
                 </div>
+
+                {/* Price Unit Notice */}
+                <p style={styles.cardUnit}>
+                  Price values are shown in the source dataset's
+                  reported unit. Most crop prices are per quintal
+                  (100 kg); some commodities may use other units.
+                </p>
 
                 <div style={styles.cardFooter}>
                   <span>
@@ -495,9 +524,10 @@ export default function MandiPricesPage() {
           </p>
 
           <p>
-            Prices are shown in the source dataset's reported
-            units. Confirm the applicable unit and market date
-            before making selling decisions.
+            1 Quintal = 100 kg. Prices are displayed using
+            the values and units reported by the source dataset.
+            Verify the applicable unit and market date before
+            making selling decisions.
           </p>
         </footer>
       </div>
@@ -556,6 +586,16 @@ const styles: Record<string, CSSProperties> = {
     padding: "18px",
     borderRadius: "14px",
     marginBottom: "22px",
+    lineHeight: 1.6,
+  },
+
+  unitNote: {
+    background: "#fff8e7",
+    color: "#795b20",
+    padding: "12px",
+    borderRadius: "9px",
+    marginTop: "12px",
+    fontSize: "13px",
     lineHeight: 1.6,
   },
 
@@ -704,6 +744,17 @@ const styles: Record<string, CSSProperties> = {
   modalPrice: {
     fontSize: "18px",
     color: "#26733d",
+  },
+
+  cardUnit: {
+    background: "#f7f9f5",
+    color: "#68776c",
+    padding: "9px 11px",
+    borderRadius: "8px",
+    fontSize: "12px",
+    lineHeight: 1.5,
+    marginTop: "13px",
+    marginBottom: 0,
   },
 
   cardFooter: {

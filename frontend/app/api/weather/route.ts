@@ -1,176 +1,173 @@
+import { connection, NextResponse, type NextRequest } from "next/server";
 
-import {
-  connection,
-  NextResponse,
-  type NextRequest,
-} from "next/server";
-
-interface GeoResult {
-  name: string;
-  latitude: number;
-  longitude: number;
-  country?: string;
-  country_code?: string;
-  admin1?: string;
-  admin2?: string;
-}
-
-interface GeoResponse {
-  results?: GeoResult[];
-}
-
-const GEOCODING_URL =
-  "https://geocoding-api.open-meteo.com/v1/search";
-
-const FORECAST_URL =
-  "https://api.open-meteo.com/v1/forecast";
-
-async function findLocation(
-  locationParts: string[]
-): Promise<GeoResult | null> {
-  for (const part of locationParts) {
-    if (!part) continue;
-
-    const params = new URLSearchParams({
-      name: part,
-      count: "10",
-      language: "en",
-      format: "json",
-    });
-
-    const response = await fetch(
-      `${GEOCODING_URL}?${params.toString()}`,
-      { next: { revalidate: 86400 } }
-    );
-
-    if (!response.ok) continue;
-
-    const data: GeoResponse = await response.json();
-
-    const results = data.results || [];
-
-    // Prefer a result in India.
-    const indianResult = results.find(
-      (item) => item.country_code === "IN"
-    );
-
-    if (indianResult) return indianResult;
-  }
-
-  return null;
-}
+const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 
 export async function GET(request: NextRequest) {
   await connection();
 
   try {
-    const location = request.nextUrl.searchParams
-      .get("location")
-      ?.trim();
+    const params = request.nextUrl.searchParams;
+    const latitudeParam = params.get("latitude");
+    const longitudeParam = params.get("longitude");
+    const location = params.get("location")?.trim();
 
-    if (!location) {
-      return NextResponse.json(
-        { error: "Please provide a village or district." },
-        { status: 400 }
-      );
+    let latitude: number;
+    let longitude: number;
+    let locationInfo = {
+      name: "Saved location",
+      district: "",
+      state: "",
+      country: "India",
+    };
+
+    // Use browser coordinates when supplied.
+    if (latitudeParam !== null && longitudeParam !== null) {
+      latitude = Number(latitudeParam);
+      longitude = Number(longitudeParam);
+
+      if (
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 ||
+        latitude > 90 ||
+        longitude < -180 ||
+        longitude > 180
+      ) {
+        return NextResponse.json(
+          { error: "Invalid location coordinates." },
+          { status: 400 }
+        );
+      }
+
+      locationInfo.name = "Your live location";
+    } else {
+      if (!location) {
+        return NextResponse.json(
+          { error: "Please provide your location." },
+          { status: 400 }
+        );
+      }
+
+      const parts = location.split(",").map((part) => part.trim());
+      const searches = [
+        parts.join(", "),
+        parts.length >= 2 ? parts.slice(-2).join(", ") : "",
+        parts.length >= 1 ? parts[parts.length - 1] : "",
+      ].filter(Boolean);
+
+      let found: {
+        latitude: number;
+        longitude: number;
+        name?: string;
+        admin1?: string;
+        country?: string;
+      } | null = null;
+
+      for (const search of [...new Set(searches)]) {
+        const geoUrl = new URL(GEOCODING_URL);
+        geoUrl.searchParams.set("name", search);
+        geoUrl.searchParams.set("count", "10");
+        geoUrl.searchParams.set("language", "en");
+        geoUrl.searchParams.set("format", "json");
+
+        const geoResponse = await fetch(geoUrl, {
+          next: { revalidate: 86400 },
+        });
+
+        if (!geoResponse.ok) continue;
+
+        const geoData = await geoResponse.json();
+        const results = geoData.results || [];
+
+        found =
+          results.find(
+            (item: { country_code?: string }) =>
+              item.country_code === "IN"
+          ) || results[0] || null;
+
+        if (found) break;
+      }
+
+      if (!found) {
+        return NextResponse.json(
+          { error: "Could not find the saved location. Check your profile." },
+          { status: 404 }
+        );
+      }
+
+      latitude = found.latitude;
+      longitude = found.longitude;
+
+      locationInfo = {
+        name: found.name || parts[0] || "Saved location",
+        district: found.admin1 || parts[1] || "",
+        state: parts.length >= 2 ? parts[parts.length - 1] : "",
+        country: found.country || "India",
+      };
     }
 
-    const parts = location
-      .split(",")
-      .map((part) => part.trim())
-      .filter(Boolean);
+    const forecastUrl = new URL(FORECAST_URL);
 
-    // Try village first, then district, then state.
-    const searchLocations = [
-      parts.join(", "),
-      parts.length >= 2
-        ? parts.slice(1).join(", ")
-        : "",
-      parts.length >= 1
-        ? parts[parts.length - 1]
-        : "",
-    ].filter(Boolean);
-
-    const geoLocation = await findLocation(
-      searchLocations
-    );
-
-    if (!geoLocation) {
-      return NextResponse.json(
-        {
-          error:
-            "Location not found. Please check your village, district and state in your profile.",
-        },
-        { status: 404 }
-      );
-    }
-
-    const forecastParams = new URLSearchParams({
-      latitude: String(geoLocation.latitude),
-      longitude: String(geoLocation.longitude),
-
-      current: [
+    forecastUrl.searchParams.set("latitude", String(latitude));
+    forecastUrl.searchParams.set("longitude", String(longitude));
+    forecastUrl.searchParams.set(
+      "current",
+      [
         "temperature_2m",
         "relative_humidity_2m",
         "apparent_temperature",
         "precipitation",
         "weather_code",
         "wind_speed_10m",
-      ].join(","),
-
-      daily: [
+      ].join(",")
+    );
+    forecastUrl.searchParams.set(
+      "daily",
+      [
         "weather_code",
         "temperature_2m_max",
         "temperature_2m_min",
         "precipitation_sum",
         "precipitation_probability_max",
         "wind_speed_10m_max",
-      ].join(","),
+      ].join(",")
+    );
+    forecastUrl.searchParams.set("forecast_days", "5");
+    forecastUrl.searchParams.set("timezone", "auto");
 
-      forecast_days: "5",
-      timezone: "auto",
+    const forecastResponse = await fetch(forecastUrl, {
+      next: { revalidate: 1800 },
     });
 
-    const forecastResponse = await fetch(
-      `${FORECAST_URL}?${forecastParams.toString()}`,
-      { next: { revalidate: 1800 } }
-    );
-
     if (!forecastResponse.ok) {
-      throw new Error("Unable to retrieve weather forecast.");
+      throw new Error("Weather provider is temporarily unavailable.");
     }
 
     const forecast = await forecastResponse.json();
 
-    return NextResponse.json({
-  location: {
-    name: geoLocation.name,
-    district: geoLocation.admin2 || "",
-    state: geoLocation.admin1 || "",
-    country: geoLocation.country || "India",
-    latitude: geoLocation.latitude,
-    longitude: geoLocation.longitude,
-  },
-
-  forecast: {
-    current: forecast.current,
-    daily: forecast.daily,
-  },
-
-  timezone: forecast.timezone,
-  timezone_abbreviation:
-    forecast.timezone_abbreviation,
-  forecast_days: 5,
-});
+    return NextResponse.json(
+      {
+        location: locationInfo,
+        forecast: {
+          current: forecast.current,
+          daily: forecast.daily,
+          current_units: forecast.current_units,
+        },
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
+    );
   } catch (error) {
-    console.error("Weather API error:", error);
-
     return NextResponse.json(
       {
         error:
           error instanceof Error
             ? error.message
-            : "Something went wrong while fetching weather data.",
+            : "Unable to load weather.",
       },
       { status: 500 }
     );

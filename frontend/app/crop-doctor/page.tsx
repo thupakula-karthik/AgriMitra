@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { createClient } from "../../lib/supabase/client";
 
 interface DiagnosisResult {
@@ -15,8 +15,16 @@ interface DiagnosisResult {
   disclaimer: string;
 }
 
-const AI_API_URL =
-  process.env.NEXT_PUBLIC_AI_API_URL || "http://127.0.0.1:8000";
+interface GeminiResponse {
+  success?: boolean;
+  ai_model?: string;
+  analysis?: DiagnosisResult;
+  detail?: string;
+  error?: string;
+}
+
+const GEMINI_WORKER_URL =
+  "https://agrimitra-gemini-api.kchary7981.workers.dev";
 
 export default function CropDoctorPage() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -40,9 +48,7 @@ export default function CropDoctorPage() {
     return () => URL.revokeObjectURL(imageUrl);
   }, [selectedFile]);
 
-  function handleImageChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
+  function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
 
     setMessage("");
@@ -88,7 +94,7 @@ export default function CropDoctorPage() {
     try {
       const supabase = createClient();
 
-      // STEP 1: Check authentication.
+      // STEP 1: Verify Supabase authentication.
 
       const {
         data: { user },
@@ -99,7 +105,7 @@ export default function CropDoctorPage() {
         throw new Error("Please log in before uploading your image.");
       }
 
-      // STEP 2: Upload image to Supabase Storage.
+      // STEP 2: Upload the image to Supabase Storage.
 
       const extension = selectedFile.type.split("/")[1];
       const filePath = `${user.id}/${Date.now()}.${extension}`;
@@ -117,44 +123,54 @@ export default function CropDoctorPage() {
 
       setUploadedPath(data.path);
 
-      // STEP 3: Send image to Gemini for crop identification
-      // and possible disease analysis.
+      // STEP 3: Send the image directly to Cloudflare Gemini.
 
       const formData = new FormData();
 
       formData.append("crop_name", crop);
       formData.append("file", selectedFile);
 
-      const response = await fetch(`${AI_API_URL}/diagnose`, {
-        method: "POST",
-        body: formData,
-      });
+      const response = await fetch(
+        `${GEMINI_WORKER_URL}/diagnose`,
+        {
+          method: "POST",
+          body: formData,
+        }
+      );
 
-      let responseData;
+      let responseData: GeminiResponse;
 
       try {
         responseData = await response.json();
       } catch {
-        throw new Error("Invalid response from AI server.");
+        throw new Error(
+          `Invalid response from Gemini Worker (HTTP ${response.status}).`
+        );
       }
 
       if (!response.ok) {
         throw new Error(
-          responseData.detail || "AI diagnosis failed. Please try again."
+          responseData.detail ||
+          responseData.error ||
+          `Gemini diagnosis failed (HTTP ${response.status}).`
         );
       }
 
       if (!responseData.success || !responseData.analysis) {
-        throw new Error("Invalid response received from AI.");
+        throw new Error(
+          responseData.detail ||
+          responseData.error ||
+          "Invalid response received from Gemini AI."
+        );
       }
 
-      // STEP 4: Display AI diagnosis.
+      // STEP 4: Display the diagnosis.
 
-      const analysis = responseData.analysis as DiagnosisResult;
+      const analysis = responseData.analysis;
 
       setDiagnosis(analysis);
 
-      // STEP 5: Save diagnosis history.
+      // STEP 5: Save diagnosis history in Supabase.
 
       const identifiedCrop =
         analysis.crop_name || crop || "Unknown";
@@ -175,27 +191,27 @@ export default function CropDoctorPage() {
           result: analysis,
         });
 
-     if (historyError) {
-  const errorDetails = [
-    historyError.message,
-    historyError.details,
-    historyError.hint,
-    historyError.code,
-  ]
-    .filter(Boolean)
-    .join(" | ");
+      if (historyError) {
+        const errorDetails = [
+          historyError.message,
+          historyError.details,
+          historyError.hint,
+          historyError.code,
+        ]
+          .filter(Boolean)
+          .join(" | ");
 
-  console.log("SUPABASE HISTORY ERROR:", errorDetails);
+        console.error("SUPABASE HISTORY ERROR:", errorDetails);
 
-  setMessage(
-    "AI diagnosis completed, but history saving failed: " +
-      (errorDetails || "Unknown database error")
-  );
-} else {
-  setMessage(
-    "AI analysis completed successfully! Diagnosis saved in your history."
-  );
-}
+        setMessage(
+          "AI diagnosis completed, but history saving failed: " +
+          (errorDetails || "Unknown database error")
+        );
+      } else {
+        setMessage(
+          "AI analysis completed successfully! Diagnosis saved in your history."
+        );
+      }
     } catch (error) {
       console.error("CropDoctor error:", error);
 
