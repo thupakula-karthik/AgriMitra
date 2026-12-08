@@ -1,24 +1,13 @@
 
 import { connection, NextResponse, type NextRequest } from "next/server";
 
-const DATA_GOV_IN_API_URL =
-  "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070";
-
-const API_KEY = process.env.DATA_GOV_IN_API_KEY;
+const MANDI_WORKER_URL =
+  "https://agrimitra-mandi-api.kchary7981.workers.dev/";
 
 export async function GET(request: NextRequest) {
   await connection();
 
   try {
-    if (!API_KEY) {
-      console.error("[MANDI DISTRICTS] DATA_GOV_IN_API_KEY is missing.");
-
-      return NextResponse.json(
-        { error: "Mandi data API key is not configured in Vercel." },
-        { status: 500 }
-      );
-    }
-
     const state = request.nextUrl.searchParams.get("state")?.trim();
 
     if (!state) {
@@ -28,15 +17,13 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const url = new URL(DATA_GOV_IN_API_URL);
+    const url = new URL(MANDI_WORKER_URL);
 
-    url.searchParams.set("api-key", API_KEY);
-    url.searchParams.set("format", "json");
     url.searchParams.set("limit", "1000");
     url.searchParams.set("offset", "0");
-    url.searchParams.set("filters[state]", state);
+    url.searchParams.set("filters[state.keyword]", state);
 
-    console.log("[MANDI DISTRICTS] Requesting data.gov.in for:", state);
+    console.log("[MANDI DISTRICTS] Requesting through Cloudflare:", state);
 
     const response = await fetch(url.toString(), {
       method: "GET",
@@ -53,18 +40,18 @@ export async function GET(request: NextRequest) {
       data = JSON.parse(responseText);
     } catch {
       console.error(
-        "[MANDI DISTRICTS] Invalid API response:",
+        "[MANDI DISTRICTS] Invalid Cloudflare response:",
         responseText.slice(0, 500)
       );
 
       return NextResponse.json(
-        { error: "The official mandi service returned invalid JSON." },
+        { error: "The Mandi data service returned invalid JSON." },
         { status: 502 }
       );
     }
 
     if (!response.ok) {
-      console.error("[MANDI DISTRICTS] Official API error:", {
+      console.error("[MANDI DISTRICTS] Cloudflare/API error:", {
         status: response.status,
         response: data,
       });
@@ -83,14 +70,14 @@ export async function GET(request: NextRequest) {
     const records = Array.isArray(data?.records) ? data.records : [];
 
     const districts: string[] = Array.from(
-  new Set<string>(
-    records
-      .map((record: any): string =>
-        String(record?.district || "").trim()
+      new Set<string>(
+        records
+          .map((record: any): string =>
+            String(record?.district || "").trim()
+          )
+          .filter((district: string) => district.length > 0)
       )
-      .filter((district: string) => district.length > 0)
-  )
-).sort((a: string, b: string) => a.localeCompare(b));
+    ).sort((a: string, b: string) => a.localeCompare(b));
 
     return NextResponse.json(
       {
@@ -113,7 +100,7 @@ export async function GET(request: NextRequest) {
     console.error("[MANDI DISTRICTS API ERROR]:", error);
 
     return NextResponse.json(
-      { error: "Unable to load districts from the official mandi service." },
+      { error: "Unable to load districts through the Cloudflare service." },
       { status: 502 }
     );
   }

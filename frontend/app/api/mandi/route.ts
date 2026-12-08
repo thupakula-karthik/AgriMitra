@@ -1,14 +1,17 @@
 
 import { connection, NextResponse, type NextRequest } from "next/server";
 
-const DATA_GOV_IN_API_URL =
-  "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070";
-
-const API_KEY = process.env.DATA_GOV_IN_API_KEY;
+const MANDI_WORKER_URL =
+  "https://agrimitra-mandi-api.kchary7981.workers.dev/";
 
 const MAX_LIMIT = 1000;
 
-function getInteger(value: string | null, fallback: number, min: number, max: number) {
+function getInteger(
+  value: string | null,
+  fallback: number,
+  min: number,
+  max: number
+) {
   const parsed = Number.parseInt(value || "", 10);
 
   if (!Number.isFinite(parsed)) {
@@ -22,25 +25,10 @@ export async function GET(request: NextRequest) {
   await connection();
 
   try {
-    if (!API_KEY) {
-      console.error("[MANDI] DATA_GOV_IN_API_KEY is missing.");
-
-      return NextResponse.json(
-        { error: "Mandi data API key is not configured in Vercel." },
-        { status: 500 }
-      );
-    }
-
     const incoming = request.nextUrl.searchParams;
-    const url = new URL(DATA_GOV_IN_API_URL);
+    const url = new URL(MANDI_WORKER_URL);
 
-    const limit = getInteger(
-      incoming.get("limit"),
-      100,
-      1,
-      MAX_LIMIT
-    );
-
+    const limit = getInteger(incoming.get("limit"), 100, 1, MAX_LIMIT);
     const offset = getInteger(
       incoming.get("offset"),
       0,
@@ -48,29 +36,29 @@ export async function GET(request: NextRequest) {
       10000000
     );
 
-    url.searchParams.set("api-key", API_KEY);
-    url.searchParams.set("format", "json");
     url.searchParams.set("limit", String(limit));
     url.searchParams.set("offset", String(offset));
 
-    const allowedFilters = [
-      "state",
-      "district",
-      "market",
-      "commodity",
-      "variety",
-    ];
+    const filterMapping: Record<string, string> = {
+      state: "filters[state.keyword]",
+      district: "filters[district]",
+      market: "filters[market]",
+      commodity: "filters[commodity]",
+      variety: "filters[variety]",
+    };
 
-    for (const name of allowedFilters) {
-      const value = incoming.get(name)?.trim();
+    for (const [incomingName, workerName] of Object.entries(filterMapping)) {
+      const value = incoming.get(incomingName)?.trim();
 
       if (value) {
-        url.searchParams.set(`filters[${name}]`, value);
+        url.searchParams.set(workerName, value);
       }
     }
 
-    console.log("[MANDI] Requesting official data.gov.in prices:", {
-      filters: allowedFilters.filter((name) => incoming.get(name)?.trim()),
+    console.log("[MANDI] Requesting prices through Cloudflare:", {
+      filters: Object.keys(filterMapping).filter(
+        (name) => incoming.get(name)?.trim()
+      ),
       limit,
       offset,
     });
@@ -89,19 +77,24 @@ export async function GET(request: NextRequest) {
     try {
       data = JSON.parse(responseText);
     } catch {
-      console.error(
-        "[MANDI] Invalid official API response:",
-        responseText.slice(0, 500)
-      );
+  console.error("[MANDI] Invalid Cloudflare response:", {
+    contentType: response.headers.get("content-type"),
+    status: response.status,
+    body: responseText.slice(0, 500),
+  });
 
-      return NextResponse.json(
-        { error: "The official mandi service returned invalid JSON." },
-        { status: 502 }
-      );
-    }
+  return NextResponse.json(
+    {
+      error: "The Mandi data service returned invalid JSON.",
+      content_type: response.headers.get("content-type"),
+      response_preview: responseText.slice(0, 500),
+    },
+    { status: 502 }
+  );
+}
 
     if (!response.ok) {
-      console.error("[MANDI] Official API error:", {
+      console.error("[MANDI] Cloudflare/API error:", {
         status: response.status,
         response: data,
       });
@@ -111,7 +104,7 @@ export async function GET(request: NextRequest) {
           error:
             data?.message ||
             data?.error ||
-            "Unable to retrieve mandi prices from the official data service.",
+            "Unable to retrieve official mandi prices.",
         },
         { status: 502 }
       );
@@ -146,7 +139,7 @@ export async function GET(request: NextRequest) {
     console.error("[MANDI API ERROR]:", error);
 
     return NextResponse.json(
-      { error: "Unable to load mandi prices from the official data service." },
+      { error: "Unable to load mandi prices through the Cloudflare service." },
       { status: 502 }
     );
   }
