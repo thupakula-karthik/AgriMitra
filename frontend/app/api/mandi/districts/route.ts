@@ -1,18 +1,20 @@
 
 import { connection, NextResponse, type NextRequest } from "next/server";
 
+const DATA_GOV_IN_API_URL =
+  "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070";
 
-const BACKEND_URL = process.env.AGRIMITRA_BACKEND_URL;
+const API_KEY = process.env.DATA_GOV_IN_API_KEY;
 
 export async function GET(request: NextRequest) {
   await connection();
 
   try {
-    if (!BACKEND_URL) {
-      console.error("[MANDI DISTRICTS] AGRIMITRA_BACKEND_URL is missing.");
+    if (!API_KEY) {
+      console.error("[MANDI DISTRICTS] DATA_GOV_IN_API_KEY is missing.");
 
       return NextResponse.json(
-        { error: "AgriMitra backend URL is not configured in Vercel." },
+        { error: "Mandi data API key is not configured in Vercel." },
         { status: 500 }
       );
     }
@@ -26,64 +28,90 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const backendUrl = new URL(
-      "/mandi/districts",
-      BACKEND_URL.endsWith("/") ? BACKEND_URL : `${BACKEND_URL}/`
-    );
+    const url = new URL(DATA_GOV_IN_API_URL);
 
-    backendUrl.searchParams.set("state", state);
+    url.searchParams.set("api-key", API_KEY);
+    url.searchParams.set("format", "json");
+    url.searchParams.set("limit", "1000");
+    url.searchParams.set("offset", "0");
+    url.searchParams.set("filters[state]", state);
 
-    console.log("[MANDI DISTRICTS] Requesting Render backend:", backendUrl.pathname);
+    console.log("[MANDI DISTRICTS] Requesting data.gov.in for:", state);
 
-    const response = await fetch(backendUrl.toString(), {
+    const response = await fetch(url.toString(), {
       method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
+      headers: { Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(30000),
     });
 
     const responseText = await response.text();
 
-    let data: unknown;
+    let data: any;
 
     try {
       data = JSON.parse(responseText);
     } catch {
       console.error(
-        "[MANDI DISTRICTS] Backend returned invalid JSON:",
+        "[MANDI DISTRICTS] Invalid API response:",
         responseText.slice(0, 500)
       );
 
       return NextResponse.json(
-        { error: "AgriMitra backend returned an invalid response." },
+        { error: "The official mandi service returned invalid JSON." },
         { status: 502 }
       );
     }
 
     if (!response.ok) {
-      console.error("[MANDI DISTRICTS] Render backend error:", {
+      console.error("[MANDI DISTRICTS] Official API error:", {
         status: response.status,
         response: data,
       });
 
-      return NextResponse.json(data, {
-        status: response.status,
-      });
+      return NextResponse.json(
+        {
+          error:
+            data?.message ||
+            data?.error ||
+            "Unable to retrieve districts from the official mandi service.",
+        },
+        { status: 502 }
+      );
     }
 
-    return NextResponse.json(data, {
-      status: 200,
-      headers: {
-        "Cache-Control": "no-store",
+    const records = Array.isArray(data?.records) ? data.records : [];
+
+    const districts = [
+      ...new Set(
+        records
+          .map((record: any) => String(record?.district || "").trim())
+          .filter(Boolean)
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+
+    return NextResponse.json(
+      {
+        state,
+        districts,
+        count: districts.length,
+        data_source: "data.gov.in",
+        updated_date: data?.updated_date || null,
+        message:
+          districts.length > 0
+            ? "Districts loaded from the official mandi dataset."
+            : "No districts were found for this state in the current dataset.",
       },
-    });
+      {
+        status: 200,
+        headers: { "Cache-Control": "no-store" },
+      }
+    );
   } catch (error) {
     console.error("[MANDI DISTRICTS API ERROR]:", error);
 
     return NextResponse.json(
-      { error: "Unable to load districts from the AgriMitra backend." },
+      { error: "Unable to load districts from the official mandi service." },
       { status: 502 }
     );
   }
