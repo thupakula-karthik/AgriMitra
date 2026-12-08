@@ -82,13 +82,15 @@ export async function GET(request: NextRequest) {
 
     const records = Array.isArray(data?.records) ? data.records : [];
 
-    const districts = [
-      ...new Set(
-        records
-          .map((record: any) => String(record?.district || "").trim())
-          .filter(Boolean)
-      ),
-    ].sort((a, b) => a.localeCompare(b));
+    const districts: string[] = Array.from(
+  new Set<string>(
+    records
+      .map((record: any): string =>
+        String(record?.district || "").trim()
+      )
+      .filter((district: string) => district.length > 0)
+  )
+).sort((a: string, b: string) => a.localeCompare(b));
 
     return NextResponse.json(
       {
