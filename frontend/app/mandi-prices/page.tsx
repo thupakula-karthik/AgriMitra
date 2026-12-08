@@ -25,6 +25,43 @@ interface MandiResponse {
   error?: string;
 }
 
+// Official Telangana district master list
+const TELANGANA_DISTRICTS = [
+  "Adilabad",
+  "Bhadradri Kothagudem",
+  "Hanumakonda",
+  "Hyderabad",
+  "Jagtial",
+  "Jangaon",
+  "Jayashankar Bhupalpally",
+  "Jogulamba Gadwal",
+  "Kamareddy",
+  "Karimnagar",
+  "Khammam",
+  "Kumuram Bheem",
+  "Mahabubabad",
+  "Mahabubnagar",
+  "Mancherial",
+  "Medak",
+  "Medchal-Malkajgiri",
+  "Mulugu",
+  "Nagarkurnool",
+  "Nalgonda",
+  "Narayanpet",
+  "Nirmal",
+  "Nizamabad",
+  "Peddapalli",
+  "Rajanna Sircilla",
+  "Rangareddy",
+  "Sangareddy",
+  "Siddipet",
+  "Suryapet",
+  "Vikarabad",
+  "Wanaparthy",
+  "Warangal",
+  "Yadadri Bhuvanagiri",
+];
+
 const INDIAN_STATES = [
   "Andhra Pradesh",
   "Arunachal Pradesh",
@@ -64,6 +101,13 @@ const INDIAN_STATES = [
   "Puducherry",
 ];
 
+// Match official dropdown names with names used by mandi records
+const DISTRICT_API_NAMES: Record<string, string> = {
+  "Rajanna Sircilla": "Rajanna Siricilla",
+  Rangareddy: "Ranga Reddy",
+  "Kumuram Bheem": "Kumuram Bheem Asifabad",
+};
+
 export default function MandiPricesPage() {
   const [records, setRecords] = useState<MandiRecord[]>([]);
   const [districts, setDistricts] = useState<string[]>([]);
@@ -94,7 +138,10 @@ export default function MandiPricesPage() {
       }
 
       if (district.trim()) {
-        params.set("district", district.trim());
+        const apiDistrict =
+          DISTRICT_API_NAMES[district.trim()] || district.trim();
+
+        params.set("district", apiDistrict);
       }
 
       if (crop.trim()) {
@@ -131,17 +178,26 @@ export default function MandiPricesPage() {
     }
   }, [state, district, crop]);
 
-  // Load all available districts for selected state
+  // Load districts for selected state
   const loadDistricts = useCallback(async () => {
+    setDistrict("");
+    setDistricts([]);
+
     if (!state.trim()) {
-      setDistricts([]);
-      setDistrict("");
+      setDistrictLoading(false);
       return;
     }
 
+    // Telangana uses its complete official master list.
+    // It does not depend on today's available mandi prices.
+    if (state.trim().toLowerCase() === "telangana") {
+      setDistricts(TELANGANA_DISTRICTS);
+      setDistrictLoading(false);
+      return;
+    }
+
+    // Other states continue using the existing districts API.
     setDistrictLoading(true);
-    setDistricts([]);
-    setDistrict("");
 
     try {
       const response = await fetch(
@@ -157,7 +213,9 @@ export default function MandiPricesPage() {
         );
       }
 
-      setDistricts(data.districts || []);
+      setDistricts(
+        Array.isArray(data.districts) ? data.districts : []
+      );
     } catch (err) {
       console.error("District loading error:", err);
       setDistricts([]);
@@ -166,12 +224,12 @@ export default function MandiPricesPage() {
     }
   }, [state]);
 
-  // Initial price loading and refresh when filters change
+  // Refresh prices when filters change
   useEffect(() => {
     loadPrices();
   }, [loadPrices]);
 
-  // Refresh district list whenever state changes
+  // Refresh districts when state changes
   useEffect(() => {
     loadDistricts();
   }, [loadDistricts]);
@@ -182,7 +240,6 @@ export default function MandiPricesPage() {
   return (
     <main style={styles.page}>
       <div style={styles.container}>
-
         <a href="/dashboard" style={styles.back}>
           ← Back to Dashboard
         </a>
@@ -272,18 +329,27 @@ export default function MandiPricesPage() {
             ))}
           </select>
 
-          {districtLoading && (
+          {state === "Telangana" && (
             <p style={styles.hint}>
-              Loading all available districts...
+              All 33 Telangana districts are available.
+              Select a district only if you want to filter prices.
             </p>
           )}
 
-          {!districtLoading && state && districts.length === 0 && (
-            <p style={styles.warning}>
-              No districts found in the available mandi records
-              for this state.
+          {districtLoading && (
+            <p style={styles.hint}>
+              Loading districts...
             </p>
           )}
+
+          {!districtLoading &&
+            state &&
+            districts.length === 0 && (
+              <p style={styles.warning}>
+                No districts found for this state in the available
+                mandi records.
+              </p>
+            )}
 
           <button
             style={styles.searchButton}
@@ -330,8 +396,9 @@ export default function MandiPricesPage() {
               <h3>No market records found</h3>
 
               <p>
-                Try selecting another crop, state or district.
-                Some districts may not report prices every day.
+                {district
+                  ? `No price updates are currently available for ${district}. Try another district or select All available districts.`
+                  : "No matching mandi price records are currently available. Try another crop or state."}
               </p>
             </div>
           )}
@@ -433,7 +500,6 @@ export default function MandiPricesPage() {
             before making selling decisions.
           </p>
         </footer>
-
       </div>
     </main>
   );
