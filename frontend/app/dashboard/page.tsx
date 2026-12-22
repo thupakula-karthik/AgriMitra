@@ -742,6 +742,15 @@ export default function DashboardPage() {
               <strong>{t.history}</strong>
               <small>Previous diagnosis reports</small>
             </button>
+<button
+  className="service-tile"
+  onClick={() => router.push("/my-farms")}
+  aria-label="Open My Farms and Fields"
+>
+  <span className="tile-icon field-icon">🌾</span>
+  <strong>My Field</strong>
+  <small>Manage farms, map fields and track crops</small>
+</button>
 
             <div className="service-tile disabled-tile">
               <span className="tile-icon knowledge-icon">📚</span>
@@ -1274,6 +1283,7 @@ export default function DashboardPage() {
         .market-icon { background: #e8f1fb; }
         .community-icon { background: #e9f5ed; }
         .history-icon { background: #f1edfb; }
+.field-icon { background: #e5f4e8; }
         .knowledge-icon { background: #fff4e5; }
 
         .service-tile strong {
