@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "../../lib/supabase/client";
 
@@ -13,67 +13,121 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(e: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    if (loading) return;
+
     setLoading(true);
     setMessage("");
 
-    const supabase = createClient();
+    try {
+      const supabase = createClient();
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
 
-    setLoading(false);
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
 
-    if (error) {
-      setMessage(error.message);
-      return;
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setMessage("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
     <main className="login-page">
-      <form className="login-card" onSubmit={handleLogin}>
-        <h1>Welcome Back 🌱</h1>
-        <p>Login to your AgriMitra account</p>
+      <div className="login-card">
+        <div style={{ textAlign: "center", marginBottom: "24px" }}>
+          <a
+            href="/"
+            style={{
+              textDecoration: "none",
+              fontSize: "25px",
+              fontWeight: 800,
+              color: "inherit",
+            }}
+          >
+            🌱 AgriMitra
+          </a>
 
-        <label>Email Address</label>
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Enter your email"
-          required
-        />
+          <h1 style={{ marginTop: "20px" }}>
+            Welcome Back, Farmer! 👨‍🌾
+          </h1>
 
-        <label>Password</label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter your password"
-          required
-        />
+          <p>
+            Sign in to access your farm, crops and farming tools.
+          </p>
+        </div>
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Logging in..." : "Login"}
-        </button>
+        <form onSubmit={handleLogin}>
+          <label htmlFor="email">Email Address</label>
+          <input
+            id="email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Enter your registered email"
+            autoComplete="email"
+            required
+            disabled={loading}
+          />
 
-        {message && <p className="login-message">{message}</p>}
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            required
+            disabled={loading}
+          />
+
+          <button type="submit" disabled={loading}>
+            {loading ? "Signing in..." : "Login to AgriMitra →"}
+          </button>
+
+          {message && (
+            <p
+              className="login-message"
+              role="alert"
+              aria-live="polite"
+            >
+              {message}
+            </p>
+          )}
+        </form>
 
         <p className="register-link">
-          Don't have an account? <a href="/register">Register here</a>
+          New to AgriMitra?{" "}
+          <a href="/register">Create your free farmer account</a>
         </p>
 
         <a className="home-link" href="/">
           ← Back to Home
         </a>
-      </form>
+
+        <p
+          style={{
+            textAlign: "center",
+            fontSize: "12px",
+            marginTop: "22px",
+            opacity: 0.7,
+          }}
+        >
+          Your farming journey starts with AgriMitra.
+        </p>
+      </div>
     </main>
   );
 }

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -203,6 +204,7 @@ export default function DashboardPage() {
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
   const [profile, setProfile] = useState<FarmerProfile | null>(null);
+
   const [editForm, setEditForm] = useState<FarmerProfile>({
     full_name: "",
     phone: "",
@@ -233,10 +235,12 @@ export default function DashboardPage() {
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherError, setWeatherError] = useState("");
   const [weatherRefresh, setWeatherRefresh] = useState(0);
+
   const [liveCoordinates, setLiveCoordinates] = useState<{
     latitude: number;
     longitude: number;
   } | null>(null);
+
   const [usingLiveLocation, setUsingLiveLocation] = useState(false);
 
   const t = words[language];
@@ -355,7 +359,8 @@ export default function DashboardPage() {
     };
   }, [router, supabase]);
 
-  // Ask for browser location once. If permission is denied, saved profile location is used.
+  // Ask for browser location once.
+  // If permission is denied, saved profile location is used.
   useEffect(() => {
     if (loading || !navigator.geolocation) return;
 
@@ -379,7 +384,8 @@ export default function DashboardPage() {
     );
   }, [loading]);
 
-  // Load weather using live coordinates first, otherwise saved profile location.
+  // Load weather using live coordinates first,
+  // otherwise saved profile location.
   useEffect(() => {
     if (loading) return;
 
@@ -686,7 +692,9 @@ export default function DashboardPage() {
                     <small className="low-temp">
                       {Math.round(daily.temperature_2m_min[index])}°
                     </small>
-                    <small>🌧️ {daily.precipitation_probability_max[index] ?? 0}%</small>
+                    <small>
+                      🌧️ {daily.precipitation_probability_max[index] ?? 0}%
+                    </small>
                   </div>
                 ))}
               </div>
@@ -700,7 +708,7 @@ export default function DashboardPage() {
           </p>
         </section>
 
-        {/* Compact service icon grid */}
+        {/* Dashboard service shortcuts */}
         <section className="services-section" id="services">
           <div className="section-title-row">
             <h2>{t.services}</h2>
@@ -742,15 +750,28 @@ export default function DashboardPage() {
               <strong>{t.history}</strong>
               <small>Previous diagnosis reports</small>
             </button>
-<button
-  className="service-tile"
-  onClick={() => router.push("/my-farms")}
-  aria-label="Open My Farms and Fields"
->
-  <span className="tile-icon field-icon">🌾</span>
-  <strong>My Field</strong>
-  <small>Manage farms, map fields and track crops</small>
-</button>
+
+            {/* My Farms */}
+            <button
+              className="service-tile"
+              onClick={() => router.push("/my-farms")}
+              aria-label="Open My Farms"
+            >
+              <span className="tile-icon field-icon">🗺️</span>
+              <strong>My Farms</strong>
+              <small>Manage farms, map fields and track crops</small>
+            </button>
+
+            {/* Crop Calendar */}
+            <button
+              className="service-tile"
+              onClick={() => router.push("/crop-calendar")}
+              aria-label="Open Crop Calendar"
+            >
+              <span className="tile-icon calendar-icon">📅</span>
+              <strong>Crop Calendar</strong>
+              <small>Track sowing, harvest and farm activities</small>
+            </button>
 
             <div className="service-tile disabled-tile">
               <span className="tile-icon knowledge-icon">📚</span>
@@ -1279,12 +1300,33 @@ export default function DashboardPage() {
           font-size: 23px;
         }
 
-        .crop-icon { background: #e7f4e9; }
-        .market-icon { background: #e8f1fb; }
-        .community-icon { background: #e9f5ed; }
-        .history-icon { background: #f1edfb; }
-.field-icon { background: #e5f4e8; }
-        .knowledge-icon { background: #fff4e5; }
+        .crop-icon {
+          background: #e7f4e9;
+        }
+
+        .market-icon {
+          background: #e8f1fb;
+        }
+
+        .community-icon {
+          background: #e9f5ed;
+        }
+
+        .history-icon {
+          background: #f1edfb;
+        }
+
+        .field-icon {
+          background: #e5f4e8;
+        }
+
+        .calendar-icon {
+          background: #fff2df;
+        }
+
+        .knowledge-icon {
+          background: #fff4e5;
+        }
 
         .service-tile strong {
           color: #176b36;

@@ -6,7 +6,7 @@ const services = [
     icon: "🌿",
     title: "AI Crop Doctor",
     description:
-      "Upload a crop or leaf photograph and get AI-assisted disease identification and educational guidance.",
+      "Upload a crop or leaf photograph to receive preliminary AI-assisted disease information and guidance.",
     link: "/crop-doctor",
     button: "Explore Crop Doctor",
   },
@@ -14,7 +14,7 @@ const services = [
     icon: "👨‍🌾",
     title: "AgriConnect",
     description:
-      "Connect with farmers, share farming problems and receive guidance from agricultural experts.",
+      "Connect with fellow farmers, share farming questions and learn through community discussions.",
     link: "/community",
     button: "Join Community",
   },
@@ -22,17 +22,62 @@ const services = [
     icon: "📚",
     title: "Farming Knowledge",
     description:
-      "Explore crop guides, disease information and modern agricultural techniques.",
+      "Explore crop guides, disease information and modern agricultural practices.",
     link: "#learning",
     button: "Start Learning",
   },
 ];
 
 const crops = [
-  { icon: "🌾", name: "Rice", description: "Paddy farming guides" },
-  { icon: "🌶️", name: "Chilli", description: "Chilli crop information" },
-  { icon: "🍅", name: "Tomato", description: "Tomato crop care" },
-  { icon: "🌱", name: "Cotton", description: "Cotton farming guides" },
+  { icon: "🌾", name: "Rice", description: "Paddy farming information and crop care" },
+  { icon: "🌶️", name: "Chilli", description: "Chilli crop information and guidance" },
+  { icon: "🍅", name: "Tomato", description: "Tomato crop care and growing tips" },
+  { icon: "🌱", name: "Cotton", description: "Cotton farming and crop management" },
+];
+
+const benefits = [
+  {
+    icon: "🩺",
+    title: "Understand Crop Problems",
+    description:
+      "Get preliminary crop health information using AI-assisted image analysis.",
+  },
+  {
+    icon: "🗺️",
+    title: "Organise Your Farm",
+    description:
+      "Keep your farm and field details organised and manage crop information.",
+  },
+  {
+    icon: "📅",
+    title: "Plan Farming Activities",
+    description:
+      "Use a crop calendar to view important crop dates and farming activities.",
+  },
+  {
+    icon: "🤝",
+    title: "Learn Together",
+    description:
+      "Connect with the farming community and exchange useful knowledge.",
+  },
+];
+
+const steps = [
+  {
+    number: "01",
+    title: "Create Your Account",
+    description: "Register for your free AgriMitra farmer account.",
+  },
+  {
+    number: "02",
+    title: "Add Your Farm",
+    description: "Organise your farm, fields and crop information.",
+  },
+  {
+    number: "03",
+    title: "Explore Your Tools",
+    description: "Use crop health guidance, calendar and community features.",
+  },
 ];
 
 export default function Home() {
@@ -68,15 +113,12 @@ export default function Home() {
           </a>
         </div>
 
-        {/* MOBILE MENU */}
         <details className="mobile-menu">
           <summary aria-label="Open navigation menu">☰</summary>
-
           <nav className="mobile-menu-links">
             <a href="#">Home</a>
             <a href="/login">Farmer Login</a>
             <a href="/register">New Farmer? Sign Up</a>
-            <a href="/dashboard">Farmer Dashboard</a>
             <a href="#crop-doctor">Crop Doctor</a>
             <a href="#community">Community</a>
             <a href="#learning">Learn</a>
@@ -85,7 +127,7 @@ export default function Home() {
         </details>
       </header>
 
-      {/* HERO SECTION */}
+      {/* HERO */}
       <section className="hero">
         <div className="hero-content">
           <div className="tagline">
@@ -99,25 +141,24 @@ export default function Home() {
           </h1>
 
           <p>
-            Your trusted digital farming companion. Identify crop
-            problems, learn modern farming techniques and connect
-            with agricultural experts — all in one place.
+            Farming involves many decisions. AgriMitra brings useful digital
+            farming tools together to help you understand crop problems,
+            organise your farm, plan activities and connect with other farmers.
           </p>
 
           <div className="hero-buttons">
             <a href="/login" className="primary-btn">
               👨‍🌾 Farmer Login
             </a>
-
             <a href="/register" className="secondary-btn">
               🌱 Register as a Farmer →
             </a>
           </div>
 
           <div className="hero-trust">
-            <span>✓ Farmer-friendly</span>
-            <span>✓ Multiple languages</span>
-            <span>✓ Expert support</span>
+            <span>✓ Farmer-friendly tools</span>
+            <span>✓ Farm management</span>
+            <span>✓ Community learning</span>
           </div>
         </div>
 
@@ -145,22 +186,44 @@ export default function Home() {
       {/* FARMER ACCESS */}
       <section className="section" id="farmer-access">
         <div className="section-heading">
-          <span className="eyebrow">WELCOME TO AGRIMITRA</span>
-          <h2>Your Farming Journey Starts Here</h2>
+          <span className="eyebrow">YOUR FARMING COMPANION</span>
+          <h2>One Place for Your Farming Journey</h2>
           <p>
-            Already a member? Login. New to AgriMitra? Create
-            your free farmer account.
+            Whether you want to learn about crop health, organise your fields
+            or connect with other farmers, AgriMitra brings helpful tools
+            together in one platform.
           </p>
 
           <div className="hero-buttons">
             <a href="/login" className="primary-btn">
-              Farmer Login →
+              Login to Your Account →
             </a>
-
             <a href="/register" className="secondary-btn">
-              Create New Account →
+              Create a Free Account →
             </a>
           </div>
+        </div>
+      </section>
+
+      {/* FARMER BENEFITS */}
+      <section className="section" id="benefits">
+        <div className="section-heading">
+          <span className="eyebrow">WHY AGRIMITRA</span>
+          <h2>Useful Tools for Everyday Farming</h2>
+          <p>
+            Explore practical features designed to support different stages
+            of your farming journey.
+          </p>
+        </div>
+
+        <div className="service-grid">
+          {benefits.map((benefit) => (
+            <article className="service-card" key={benefit.title}>
+              <div className="service-icon">{benefit.icon}</div>
+              <h3>{benefit.title}</h3>
+              <p>{benefit.description}</p>
+            </article>
+          ))}
         </div>
       </section>
 
@@ -168,10 +231,10 @@ export default function Home() {
       <section className="section" id="services">
         <div className="section-heading">
           <span className="eyebrow">OUR SERVICES</span>
-          <h2>Everything Your Farm Needs</h2>
+          <h2>Explore AgriMitra Services</h2>
           <p>
-            Simple digital tools designed to support farmers
-            at every step.
+            Digital tools and learning resources to help you make more
+            informed farming decisions.
           </p>
         </div>
 
@@ -193,8 +256,10 @@ export default function Home() {
           <span className="eyebrow">AI-POWERED AGRICULTURE</span>
           <h2>Worried About Your Crop?</h2>
           <p>
-            Get preliminary AI-assisted crop disease information
-            by uploading a photograph of your plant or leaf.
+            Upload a photograph of a plant or leaf to get preliminary
+            AI-assisted crop disease information. Use the information as a
+            starting point and verify important decisions with an agricultural
+            expert.
           </p>
 
           <a href="/login" className="primary-btn">
@@ -202,8 +267,8 @@ export default function Home() {
           </a>
 
           <small>
-            AI results are preliminary and should be verified
-            by an agricultural expert.
+            AI results are preliminary and should be verified by an
+            agricultural expert.
           </small>
         </div>
 
@@ -213,13 +278,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* CROPS */}
+      {/* CROP FORMS / CROP INFORMATION */}
       <section className="section" id="learning">
         <div className="section-heading">
           <span className="eyebrow">LEARN AND GROW</span>
           <h2>Explore Your Crops</h2>
           <p>
-            Discover farming information for popular crops.
+            Discover useful information about popular crops and learn how
+            AgriMitra can help you organise your crop journey.
           </p>
         </div>
 
@@ -233,6 +299,56 @@ export default function Home() {
             </article>
           ))}
         </div>
+
+        {/* FARM MANAGEMENT BUTTONS */}
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "center",
+            gap: "16px",
+            marginTop: "36px",
+          }}
+        >
+          <a href="/login" className="primary-btn">
+            🗺️ My Farms →
+          </a>
+         <a href="/crop-calendar" className="secondary-btn">
+  📅 Crop Calendar →
+</a>
+        </div>
+
+        <p style={{ textAlign: "center", marginTop: "14px" }}>
+          Login to access your personal farm details and crop schedule.
+        </p>
+      </section>
+
+      {/* HOW IT WORKS */}
+      <section className="section" id="how-it-works">
+        <div className="section-heading">
+          <span className="eyebrow">GETTING STARTED</span>
+          <h2>Start Your AgriMitra Journey in Three Steps</h2>
+          <p>
+            Getting started is simple. Create an account and explore the
+            farming tools available in your dashboard.
+          </p>
+        </div>
+
+        <div className="service-grid">
+          {steps.map((step) => (
+            <article className="service-card" key={step.number}>
+              <div className="service-icon">{step.number}</div>
+              <h3>{step.title}</h3>
+              <p>{step.description}</p>
+            </article>
+          ))}
+        </div>
+
+        <div className="hero-buttons" style={{ justifyContent: "center" }}>
+          <a href="/register" className="primary-btn">
+            Get Started — Sign Up →
+          </a>
+        </div>
       </section>
 
       {/* COMMUNITY */}
@@ -241,8 +357,8 @@ export default function Home() {
           <span className="eyebrow">AGRIMITRA COMMUNITY</span>
           <h2>Farmers Grow Better Together.</h2>
           <p>
-            Share your farming questions, learn from other
-            farmers and connect with agricultural experts.
+            Share your farming questions, learn from other farmers and
+            connect through community discussions.
           </p>
 
           <a href="/login" className="white-btn">
@@ -258,8 +374,8 @@ export default function Home() {
         <span className="eyebrow">ABOUT AGRIMITRA</span>
         <h2>Technology for Every Farmer</h2>
         <p>
-          Our mission is to make agricultural knowledge,
-          crop health information and expert support more
+          AgriMitra aims to make agricultural knowledge, preliminary crop
+          health information, farm organisation and community support more
           accessible to farming communities across India.
         </p>
       </section>
@@ -276,8 +392,8 @@ export default function Home() {
         <div className="footer-links">
           <a href="/login">Farmer Login</a>
           <a href="/register">Farmer Sign Up</a>
-          <a href="/dashboard">Dashboard</a>
           <a href="#services">Services</a>
+          <a href="#learning">Explore Crops</a>
           <a href="#about">About</a>
         </div>
 
